@@ -204,13 +204,15 @@ dotnet test --logger "console;verbosity=detailed"
 | `Should_Run_Agent_Workflow_With_Manual_Edges` | Grafo manual con `BindAsExecutor` + `AddEdge` |
 | `Should_Route_Conditionally_To_Negative_Agent` | Enrutamiento condicional con agentes AI |
 
-### Módulo 18 — Agentes con Microsoft Foundry (`Tests/18_FoundryAgents.cs`)
+### Módulo 18 — Gobernanza de IA con Microsoft Foundry Agent Service (`Tests/18_FoundryAgents.cs`)
 | Prueba | Descripción |
 |--------|-------------|
 | `Should_Run_Direct_Inference_With_Foundry_Client` | Inferencia directa con `AIProjectClient.AsAIAgent(model, ...)` |
 | `Should_Use_Foundry_BuiltIn_Tools` | Herramientas integradas de Foundry (`CreateCodeInterpreterTool`, `CreateWebSearchTool`) |
 | `Should_Use_Foundry_Agent_With_Local_Function_Tools` | Agente de Foundry combinado con función local C# (`ObtenerClima`) |
-| `Should_Create_And_Run_Versioned_Foundry_Agent` | Publica y ejecuta un `FoundryAgent` versionado en Foundry |
-| `Should_Maintain_Multi_Turn_Session_With_Foundry_Agent` | Conversación multi-turno con sesión sobre `FoundryAgent` |
-| `Should_Compare_Direct_Foundry_Client_And_Managed_Foundry_Agent` | Comparación lado a lado entre inferencia directa y agente gestionado |
+| `Should_Create_And_Run_Versioned_Foundry_Agent` | Crea el agente en el laboratorio (`EnsureFoundryAgent`) y lo manda a llamar sin volverlo a crear (`GetExistingFoundryAgent`) |
+| `Should_Maintain_Multi_Turn_Session_With_Foundry_Agent` | Conversación multi-turno con sesión sobre `FoundryAgent` recuperado sin recrear |
+| `Should_Compare_Direct_Foundry_Client_And_Managed_Foundry_Agent` | Comparación lado a lado entre inferencia directa y agente gobernado en Foundry |
+| `Should_Orchestrate_Sequential_Foundry_Agents_Without_Recreating` | Orquestación secuencial (`BuildSequential`) con agentes creados en el laboratorio y recuperados desde Foundry sin recrearlos |
+| `Should_Orchestrate_Concurrent_Governance_Committee_With_Foundry_Agents` | Comité de gobernanza concurrente (`BuildConcurrent`) con 3 agentes de Foundry Agent Service recuperados sin recrearlos |
 

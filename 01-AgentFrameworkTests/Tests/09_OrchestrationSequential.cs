@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Text;
 using AgentFrameworkTests.Helpers;
+using Azure.AI.Projects.Agents;
 using Microsoft.Agents.AI;
+using Microsoft.Agents.AI.Foundry;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 using Xunit;
@@ -10,9 +12,10 @@ using Xunit.Abstractions;
 namespace AgentFrameworkTests.Tests;
 
 /// <summary>
-/// Módulo 09: Orchestration — Sequential.
-/// Demuestra el patrón de orquestación secuencial donde varios agentes se ejecutan
-/// uno tras otro en un pipeline: la salida de cada agente alimenta al siguiente.
+/// Módulo 09: Orchestration — Sequential (con Agentes Gobernados en Microsoft Foundry Agent Service).
+/// Demuestra el patrón de orquestación secuencial donde los agentes primero se crean/aseguran
+/// en Microsoft Foundry Agent Service dentro del mismo laboratorio y después se mandan a llamar
+/// (GetExistingFoundryAgent) sin volverlos a crear para ejecutarlos uno tras otro en un pipeline.
 ///
 /// Escenario: Crear un anuncio publicitario para un producto (analista → writer → editor)
 /// y cadena de traducción (español → inglés → francés).
@@ -21,14 +24,33 @@ public class _09_OrchestrationSequential
 {
     private readonly ITestOutputHelper _output;
 
+    private const string AnalistaAgentName = "analista";
+    private const string WriterAgentName = "writer";
+    private const string EditorAgentName = "editor";
+    private const string TraductorInglesAgentName = "traductor-ingles";
+    private const string TraductorFrancesAgentName = "traductor-frances";
+    private const string WriterHitlAgentName = "writer-hitl";
+
     public _09_OrchestrationSequential(ITestOutputHelper output)
     {
         _output = output;
     }
 
-    private static AIAgent CreateAnalista() =>
-        TestConfiguration.CreateAgent(
-            name: "analista",
+    [Description("Envía el borrador publicitario a revisión humana antes de pasarlo al editor.")]
+    private static string SubmitDraftForReview(
+        [Description("El borrador del anuncio publicitario")] string draft)
+        => $"Borrador aprobado para edición: {draft}";
+
+    /// <summary>
+    /// Paso 1 del laboratorio: Crea/asegura una sola vez los agentes en Microsoft Foundry Agent Service.
+    /// Si ya fueron creados en este laboratorio, reutiliza la versión existente sin recrearlos.
+    /// </summary>
+    private static (ProjectsAgentVersion Analista, ProjectsAgentVersion Writer, ProjectsAgentVersion Editor)
+        EnsureLabSequentialAgentsInFoundry()
+    {
+        var analistaVer = TestConfiguration.EnsureFoundryAgent(
+            agentName: AnalistaAgentName,
+            description: "Analista de producto gobernado en Foundry Agent Service",
             instructions:
                 "Eres un analista de producto. Cuando recibes la descripción de un producto, " +
                 "extrae los elementos clave en este formato:\n" +
@@ -40,17 +62,17 @@ public class _09_OrchestrationSequential
                 "- Diferenciador: ...\n" +
                 "Sé conciso. Solo lista los elementos, sin texto extra.");
 
-    private static AIAgent CreateWriter() =>
-        TestConfiguration.CreateAgent(
-            name: "writer",
+        var writerVer = TestConfiguration.EnsureFoundryAgent(
+            agentName: WriterAgentName,
+            description: "Redactor publicitario gobernado en Foundry Agent Service",
             instructions:
                 "Eres un redactor publicitario. Recibes una lista de elementos clave de un producto. " +
                 "Escribe un texto publicitario corto (3-4 oraciones) que destaque los beneficios principales. " +
                 "Tono: moderno, directo, aspiracional.");
 
-    private static AIAgent CreateEditor() =>
-        TestConfiguration.CreateAgent(
-            name: "editor",
+        var editorVer = TestConfiguration.EnsureFoundryAgent(
+            agentName: EditorAgentName,
+            description: "Editor publicitario senior gobernado en Foundry Agent Service",
             instructions:
                 "Eres un editor publicitario senior. Recibes un texto publicitario y lo mejoras:\n" +
                 "- Hazlo más impactante y memorable\n" +
@@ -58,15 +80,47 @@ public class _09_OrchestrationSequential
                 "- Agrega un call-to-action al final\n" +
                 "Devuelve SOLO el texto publicitario mejorado, nada más.");
 
+        return (analistaVer, writerVer, editorVer);
+    }
+
     /// <summary>
-    /// 1️⃣ Pipeline básico: analista → writer.
-    /// El analista extrae los elementos clave del producto y su salida pasa al writer.
+    /// Paso 2 del laboratorio: Manda a llamar a los agentes YA existentes en Microsoft Foundry Agent Service
+    /// sin volverlos a crear.
+    /// </summary>
+    private static FoundryAgent GetExistingAnalista()
+    {
+        var (expectedVer, _, _) = EnsureLabSequentialAgentsInFoundry();
+        var record = TestConfiguration.GetExistingFoundryAgentRecord(AnalistaAgentName);
+        Assert.Equal(expectedVer.Version, record.GetLatestVersion().Version);
+        return TestConfiguration.GetExistingFoundryAgent(AnalistaAgentName);
+    }
+
+    private static FoundryAgent GetExistingWriter()
+    {
+        var (_, expectedVer, _) = EnsureLabSequentialAgentsInFoundry();
+        var record = TestConfiguration.GetExistingFoundryAgentRecord(WriterAgentName);
+        Assert.Equal(expectedVer.Version, record.GetLatestVersion().Version);
+        return TestConfiguration.GetExistingFoundryAgent(WriterAgentName);
+    }
+
+    private static FoundryAgent GetExistingEditor()
+    {
+        var (_, _, expectedVer) = EnsureLabSequentialAgentsInFoundry();
+        var record = TestConfiguration.GetExistingFoundryAgentRecord(EditorAgentName);
+        Assert.Equal(expectedVer.Version, record.GetLatestVersion().Version);
+        return TestConfiguration.GetExistingFoundryAgent(EditorAgentName);
+    }
+
+    /// <summary>
+    /// 1️⃣ Pipeline básico con agentes de Foundry Agent Service: analista → writer.
+    /// Primero se aseguran en el laboratorio y luego se mandan a llamar desde Foundry sin recrearlos.
     /// </summary>
     [Fact]
     public async Task Should_Run_Basic_Sequential_Pipeline_Analista_To_Writer()
     {
-        AIAgent analista = CreateAnalista();
-        AIAgent writer = CreateWriter();
+        AIAgent analista = GetExistingAnalista();
+        AIAgent writer = GetExistingWriter();
+        _output.WriteLine($"📥 Agentes recuperados de Foundry Agent Service (sin recrear): '{analista.Name}' ({analista.Id}), '{writer.Name}' ({writer.Id})");
 
         Workflow workflow = AgentWorkflowBuilder.BuildSequential(analista, writer);
 
@@ -109,15 +163,15 @@ public class _09_OrchestrationSequential
     }
 
     /// <summary>
-    /// 2️⃣ Pipeline completo con streaming: analista → writer → editor.
-    /// Muestra en tiempo real los tokens de cada agente conforme toman su turno.
+    /// 2️⃣ Pipeline completo con streaming usando agentes gobernados de Foundry: analista → writer → editor.
+    /// Muestra en tiempo real los tokens de cada agente de Foundry Agent Service conforme toman su turno.
     /// </summary>
     [Fact]
     public async Task Should_Stream_Three_Agent_Sequential_Pipeline_Analista_Writer_Editor()
     {
-        AIAgent analista = CreateAnalista();
-        AIAgent writer = CreateWriter();
-        AIAgent editor = CreateEditor();
+        AIAgent analista = GetExistingAnalista();
+        AIAgent writer = GetExistingWriter();
+        AIAgent editor = GetExistingEditor();
 
         Workflow workflow = AgentWorkflowBuilder.BuildSequential(analista, writer, editor);
 
@@ -174,19 +228,29 @@ public class _09_OrchestrationSequential
     }
 
     /// <summary>
-    /// 3️⃣ Cada agente solo ve la respuesta del agente inmediatamente anterior (chain_only_agent_responses).
+    /// 3️⃣ Cada agente de Foundry Agent Service solo ve la respuesta del agente inmediatamente anterior (chain_only_agent_responses).
     /// Cadena de traducción: Español → Inglés → Francés.
     /// </summary>
     [Fact]
     public async Task Should_Chain_Only_Agent_Responses_In_Translation_Pipeline()
     {
-        AIAgent traductorIngles = TestConfiguration.CreateAgent(
-            name: "traductor_ingles",
+        // Paso 1: Asegurar que los traductores existan en Foundry Agent Service en el mismo laboratorio
+        var verIngles = TestConfiguration.EnsureFoundryAgent(
+            agentName: TraductorInglesAgentName,
+            description: "Traductor al inglés gobernado en Foundry Agent Service",
             instructions: "Traduce el texto al inglés. Responde SOLO con la traducción.");
 
-        AIAgent traductorFrances = TestConfiguration.CreateAgent(
-            name: "traductor_frances",
+        var verFrances = TestConfiguration.EnsureFoundryAgent(
+            agentName: TraductorFrancesAgentName,
+            description: "Traductor al francés gobernado en Foundry Agent Service",
             instructions: "Traduce el texto al francés. Responde SOLO con la traducción.");
+
+        // Paso 2: Mandarlos a llamar desde Foundry Agent Service sin volverlos a crear
+        Assert.Equal(verIngles.Version, TestConfiguration.GetExistingFoundryAgentRecord(TraductorInglesAgentName).GetLatestVersion().Version);
+        Assert.Equal(verFrances.Version, TestConfiguration.GetExistingFoundryAgentRecord(TraductorFrancesAgentName).GetLatestVersion().Version);
+
+        AIAgent traductorIngles = TestConfiguration.GetExistingFoundryAgent(TraductorInglesAgentName);
+        AIAgent traductorFrances = TestConfiguration.GetExistingFoundryAgent(TraductorFrancesAgentName);
 
         // ForwardIncomingMessages = false hace que cada nodo solo envíe su propia respuesta
         // al siguiente agente, sin arrastrar el mensaje original en español.
@@ -241,28 +305,31 @@ public class _09_OrchestrationSequential
     }
 
     /// <summary>
-    /// 4️⃣ Human-in-the-Loop — pausar el pipeline secuencial para revisión humana antes del editor.
-    /// El writer registra el borrador con una herramienta que requiere aprobación humana;
-    /// el workflow emite RequestInfoEvent, se aprueba y continúa con el editor.
+    /// 4️⃣ Human-in-the-Loop — pausar el pipeline secuencial de agentes de Foundry para revisión humana antes del editor.
+    /// El writer gobernado en Foundry registra el borrador con una herramienta que requiere aprobación humana;
+    /// el workflow emite RequestInfoEvent, se aprueba y continúa con el editor gobernado en Foundry.
     /// </summary>
     [Fact]
     public async Task Should_Pause_Sequential_Pipeline_For_Human_In_The_Loop_Review()
     {
-        [Description("Envía el borrador publicitario a revisión humana antes de pasarlo al editor.")]
-        static string SubmitDraftForReview(
-            [Description("El borrador del anuncio publicitario")] string draft)
-            => $"Borrador aprobado para edición: {draft}";
+        AIFunction baseReviewFn = AIFunctionFactory.Create(SubmitDraftForReview);
+        var reviewTool = new ApprovalRequiredAIFunction(baseReviewFn);
 
-        var reviewTool = new ApprovalRequiredAIFunction(AIFunctionFactory.Create(SubmitDraftForReview));
-
-        AIAgent analista = CreateAnalista();
-        AIAgent writerWithReview = TestConfiguration.CreateAgent(
-            name: "writer",
+        // Paso 1: Asegurar el agente writer-hitl en Foundry Agent Service con la definición de la herramienta
+        var verWriterHitl = TestConfiguration.EnsureFoundryAgent(
+            agentName: WriterHitlAgentName,
+            description: "Redactor publicitario con aprobación humana gobernado en Foundry Agent Service",
             instructions:
                 "Eres un redactor publicitario. Escribe un borrador corto (2-3 oraciones) para el producto " +
                 "y SIEMPRE llama a la herramienta SubmitDraftForReview con tu borrador antes de terminar.",
-            tools: [reviewTool]);
-        AIAgent editor = CreateEditor();
+            tools: [baseReviewFn]);
+
+        // Paso 2: Mandar a llamar a los 3 agentes existentes desde Foundry Agent Service sin volverlos a crear
+        Assert.Equal(verWriterHitl.Version, TestConfiguration.GetExistingFoundryAgentRecord(WriterHitlAgentName).GetLatestVersion().Version);
+
+        AIAgent analista = GetExistingAnalista();
+        AIAgent writerWithReview = TestConfiguration.GetExistingFoundryAgent(WriterHitlAgentName, localTools: [reviewTool]);
+        AIAgent editor = GetExistingEditor();
 
         Workflow workflow = AgentWorkflowBuilder.BuildSequential(analista, writerWithReview, editor);
 

@@ -12,11 +12,11 @@
 
 ![Duración](https://img.shields.io/badge/Duración-3%20h-success)
 ![Módulos](https://img.shields.io/badge/Módulos-19%20(00→18)-blue)
-![Pruebas](https://img.shields.io/badge/Pruebas%20xUnit-69%20ejecutables-brightgreen)
+![Pruebas](https://img.shields.io/badge/Pruebas%20xUnit-71%20ejecutables-brightgreen)
 ![Método](https://img.shields.io/badge/Método-Código%20ejecutable%20%2B%20Copilot-black)
 ![Idioma](https://img.shields.io/badge/Idioma-Español-yellow)
 
-**Este repositorio contiene 19 módulos progresivos y 69 pruebas funcionales en C# (más 19 Jupyter Notebooks idénticos en Python). Tu trabajo: conectarlo a tu proyecto de Microsoft Foundry, ejecutar cada módulo, entender la arquitectura y extenderlo con GitHub Copilot.**
+**Este repositorio contiene 19 módulos progresivos y 71 pruebas funcionales en C# (más 19 Jupyter Notebooks idénticos en Python). Tu trabajo: conectarlo a tu proyecto de Microsoft Foundry, ejecutar cada módulo, entender la arquitectura y extenderlo con GitHub Copilot.**
 
 </div>
 
@@ -31,9 +31,9 @@
 | 🏢 | [Módulo 0 · Antes de empezar (Setup en Azure y local)](#-módulo-0--antes-de-empezar) | 15 min |
 | 1️⃣ | [Bloque 1 · Fundamentos del Agente (Módulos 00 → 05)](#1️⃣-bloque-1--fundamentos-del-agente-módulos-00--05) | 35 min |
 | 2️⃣ | [Bloque 2 · Memoria, Compactación, Contexto y Middleware (Módulos 06 → 08)](#2️⃣-bloque-2--memoria-compactación-contexto-y-middleware-módulos-06--08) | 35 min |
-| 3️⃣ | [Bloque 3 · Orquestaciones Multi-Agente de Alto Nivel (Módulos 09 → 12)](#3️⃣-bloque-3--orquestaciones-multi-agente-de-alto-nivel-módulos-09--12) | 40 min |
-| 4️⃣ | [Bloque 4 · Workflows Determinísticos y Grafo de Agentes (Módulos 13 → 17)](#4️⃣-bloque-4--workflows-determinísticos-y-grafo-de-agentes-módulos-13--17) | 30 min |
-| 5️⃣ | [Bloque 5 · Agentes Empresariales con Microsoft Foundry (Módulo 18)](#5️⃣-bloque-5--agentes-empresariales-con-microsoft-foundry-módulo-18) | 20 min |
+| 3️⃣ | [Bloque 3 · Gobernanza de IA con Microsoft Foundry Agent Service (Módulo 18)](#3️⃣-bloque-3--gobernanza-de-ia-con-microsoft-foundry-agent-service-módulo-18) | 30 min |
+| 4️⃣ | [Bloque 4 · Orquestaciones Multi-Agente con Agentes de Foundry Agent Service (Módulos 09 → 12)](#4️⃣-bloque-4--orquestaciones-multi-agente-con-agentes-de-foundry-agent-service-módulos-09--12) | 40 min |
+| 5️⃣ | [Bloque 5 · Workflows Determinísticos, Grafo de Agentes y Gobernanza Avanzada en Foundry (Módulos 13 → 17 + Foundry)](#5️⃣-bloque-5--workflows-determinísticos-grafo-de-agentes-y-gobernanza-avanzada-en-foundry-módulos-13--17--foundry) | 30 min |
 | 🤖 | [Retos prácticos con GitHub Copilot](#-retos-prácticos-con-github-copilot) | 20 min |
 | 🐍 | [Espejo 1:1 en Python (Jupyter Notebooks)](#-espejo-11-en-python-jupyter-notebooks) | Opcional |
 | 🩺 | [Problemas frecuentes (Troubleshooting)](#-problemas-frecuentes) | — |
@@ -86,35 +86,39 @@ flowchart TB
       M07 --> M08["08 · Middleware<br/>(Cebolla)"]
     end
 
-    subgraph B3["3️⃣ Bloque 3 · Orquestaciones (09→12)"]
+    subgraph B3["3️⃣ Bloque 3 · Gobernanza en Foundry Agent Service (18)"]
       direction LR
-      M09["09 · Sequential"] --> M10["10 · Concurrent"]
-      M10 --> M11["11 · Handoff"]
-      M11 --> M12["12 · Group Chat"]
+      M18A["18.1 · Crear Agente<br/>Versionado en Foundry"] --> M18B["18.2 · Mandar a Llamar<br/>SIN Recrear (GetAgent)"]
+      M18B --> M18C["18.3 · Orquestar Agentes<br/>Gobernados en Foundry"]
     end
 
-    subgraph B4["4️⃣ Bloque 4 · Workflows y Grafos (13→17)"]
+    subgraph B4["4️⃣ Bloque 4 · Orquestaciones con Agentes de Foundry (09→12)"]
+      direction LR
+      M09["09 · Sequential<br/>(FoundryAgent)"] --> M10["10 · Concurrent<br/>(FoundryAgent)"]
+      M10 --> M11["11 · Handoff<br/>(FoundryAgent)"]
+      M11 --> M12["12 · Group Chat<br/>(FoundryAgent)"]
+    end
+
+    subgraph B5["5️⃣ Bloque 5 · Workflows y Gobernanza Avanzada (13→17)"]
       direction LR
       M13["13 · Executors"] --> M14["14 · Edges /<br/>Switch / FanOut"]
       M14 --> M15["15 · Eventos<br/>y Loops"]
-      M15 --> M16["16 · Multi-Agente<br/>Manual"]
-      M16 --> M17["17 · Agentes en<br/>WorkflowBuilder"]
-    end
-
-    subgraph B5["5️⃣ Bloque 5 · Foundry (18)"]
-      M18["18 · FoundryChatClient +<br/>FoundryAgent Versionado"]
+      M15 --> M16["16 · Multi-Agente<br/>Foundry"]
+      M16 --> M17["17 · Agentes Foundry<br/>en WorkflowBuilder"]
     end
 
     CFG --> B1
     B1 --> B2
     B2 --> B3
     B3 --> B4
-    CFG --> B5
+    B4 --> B5
     style C2 fill:#0078D4,color:#fff
     style C4 fill:#512BD4,color:#fff
     style M06 fill:#2DA44E,color:#fff
     style M12 fill:#2DA44E,color:#fff
-    style M18 fill:#CF222E,color:#fff
+    style M18A fill:#CF222E,color:#fff
+    style M18B fill:#CF222E,color:#fff
+    style M18C fill:#CF222E,color:#fff
 ```
 
 ### 📂 Estructura del repositorio
@@ -430,52 +434,135 @@ var historyProvider = new InMemoryChatHistoryProvider(new InMemoryChatHistoryPro
 
 ---
 
-## 3️⃣ Bloque 3 · Orquestaciones Multi-Agente de Alto Nivel (Módulos 09 → 12)
+## 3️⃣ Bloque 3 · Gobernanza de IA con Microsoft Foundry Agent Service (Módulo 18)
 
-> ⏱️ **40 minutos** · Archivos: `09_OrchestrationSequential.cs` a `12_OrchestrationGroupChat.cs`
+> ⏱️ **30 minutos** · Archivo C#: `18_FoundryAgents.cs` · Notebook Python: `18_foundry_agents.ipynb`
+
+### 🎯 Por qué pasamos a Microsoft Foundry Agent Service antes de las orquestaciones
+
+Después de dominar los fundamentos (Bloque 1) y el pipeline de memoria/contexto/middleware (Bloque 2), damos el salto al diferenciador empresarial de Microsoft: **la Gobernanza de IA con Microsoft Foundry Agent Service**.
+
+En un entorno corporativo real, los agentes no viven ocultos como simples cadenas de texto sueltas en el código: **se registran, versionan, auditan y gobiernan centralmente en Microsoft Foundry Agent Service**. Por eso, en este laboratorio seguimos una regla de oro en C# y Python:
+
+1. **Paso 1 · Crear/Asegurar el agente en el mismo laboratorio (`EnsureFoundryAgent` / `ensure_foundry_agent`)**:
+   Registramos el agente en el catálogo de **Microsoft Foundry Agent Service** con el modelo de razonamiento (`gpt-5.4` + `ReasoningEffort = low` + `ReasoningSummary = detailed`), sus instrucciones y sus herramientas. Si el agente ya existe con esa definición, se reutiliza la versión actual sin duplicarla.
+2. **Paso 2 · Mandar a llamar al agente existente SIN volverlo a crear (`GetExistingFoundryAgent` / `get_existing_foundry_agent`)**:
+   Consultamos el agente directamente en Foundry (`admin.GetAgent(agentName)` en C# / `project.agents.get(agent_name)` en Python), verificamos con `Assert` que su versión no cambió y lo envolvemos como `FoundryAgent` (que implementa `AIAgent`).
+3. **Paso 3 · Orquestar los agentes gobernados de Foundry (`Sequential`, `Concurrent`, `Handoff`, `GroupChat`)**:
+   Pasamos esas instancias de `FoundryAgent` recuperadas de Agent Service directamente a `AgentWorkflowBuilder` (C#) o a los builders de `agent_framework.orchestrations` (Python).
+
+```mermaid
+flowchart LR
+    subgraph P1["🏛️ Paso 1 · Crear una vez en el Laboratorio"]
+      A1["EnsureFoundryAgent()<br/>DeclarativeAgentDefinition + gpt-5.4"] --> F["☁️ Microsoft Foundry<br/>Agent Service (Catálogo v1)"]
+    end
+
+    subgraph P2["📥 Paso 2 · Mandar a Llamar SIN Recrear"]
+      F --> G["GetExistingFoundryAgent()<br/>admin.GetAgent(name) → FoundryAgent"]
+    end
+
+    subgraph P3["🎼 Paso 3 · Invocar y Orquestar"]
+      G --> R["RunAsync / Sesiones"]
+      G --> O["BuildSequential / BuildConcurrent /<br/>Handoff / GroupChat"]
+    end
+```
+
+### 💻 Ejemplo en C# y Python: Crear, Mandar a Llamar (sin recrear) y Orquestar
+
+```csharp
+// 🔷 C# (01-AgentFrameworkTests/Tests/18_FoundryAgents.cs)
+
+// 1️⃣ Crear/asegurar en el mismo laboratorio en Foundry Agent Service (con razonamiento gpt-5.4)
+ProjectsAgentVersion createdVersion = TestConfiguration.EnsureFoundryAgent(
+    agentName: "foundry-investigador",
+    description: "Especialista en arquitectura técnica de Microsoft Foundry",
+    instructions: "Extrae 3 puntos técnicos clave en español.");
+
+// 2️⃣ Mandar a llamar al agente YA existente en Foundry SIN volverlo a crear
+ProjectsAgentRecord fetchedRecord = TestConfiguration.GetExistingFoundryAgentRecord("foundry-investigador");
+Assert.Equal(createdVersion.Version, fetchedRecord.GetLatestVersion().Version); // ¡Misma versión!
+FoundryAgent investigador = TestConfiguration.GetExistingFoundryAgent("foundry-investigador");
+FoundryAgent redactor     = TestConfiguration.GetExistingFoundryAgent("foundry-redactor");
+
+// 3️⃣ Orquestar los agentes gobernados de Foundry Agent Service
+Workflow workflow = AgentWorkflowBuilder.BuildSequential(investigador, redactor);
+```
+
+```python
+# 🐍 Python (01-AgentFrameworkTests-Python/notebooks/18_foundry_agents.ipynb)
+
+# 1️⃣ Crear/asegurar en el mismo laboratorio en Foundry Agent Service (con razonamiento gpt-5.4)
+_, inv_ver = await ensure_foundry_agent(
+    agent_name="foundry-investigador",
+    description="Especialista en arquitectura técnica de Microsoft Foundry",
+    instructions="Extrae 3 puntos técnicos clave en español.",
+)
+
+# 2️⃣ Mandar a llamar al agente YA existente en Foundry SIN volverlo a crear
+assert (await get_existing_foundry_agent_details("foundry-investigador"))["version"] == inv_ver
+investigador = await get_existing_foundry_agent("foundry-investigador")
+redactor     = await get_existing_foundry_agent("foundry-redactor")
+
+# 3️⃣ Orquestar los agentes gobernados de Foundry Agent Service
+workflow = SequentialBuilder(participants=[investigador, redactor]).build()
+```
+
+### 📋 Pruebas del Bloque 3 (Módulo 18 · Foundry Agent Service)
+
+| Módulo | Archivo | Pruebas incluidas (8 pruebas) | Comando para correrlo |
+|---|---|---|---|
+| **18** | `18_FoundryAgents.cs` | • `Should_Run_Direct_Inference_With_Foundry_Client`<br/>• `Should_Use_Foundry_BuiltIn_Tools` (`CodeInterpreter` + `WebSearch`)<br/>• `Should_Use_Foundry_Agent_With_Local_Function_Tools`<br/>• `Should_Create_And_Run_Versioned_Foundry_Agent` *(Crea en el lab y manda a llamar sin recrear)*<br/>• `Should_Maintain_Multi_Turn_Session_With_Foundry_Agent`<br/>• `Should_Compare_Direct_Foundry_Client_And_Managed_Foundry_Agent`<br/>• 🆕 `Should_Orchestrate_Sequential_Foundry_Agents_Without_Recreating`<br/>• 🆕 `Should_Orchestrate_Concurrent_Governance_Committee_With_Foundry_Agents` | `dotnet test --filter "FullyQualifiedName~_18_"` |
+
+---
+
+## 4️⃣ Bloque 4 · Orquestaciones Multi-Agente con Agentes de Foundry Agent Service (Módulos 09 → 12)
+
+> ⏱️ **40 minutos** · Archivos: `09_OrchestrationSequential.cs` a `12_OrchestrationGroupChat.cs` (y notebooks `09` a `12` en Python)
 
 ### 🎯 Qué vas a aprender en este bloque
 
-Cuándo y cómo coordinar múltiples agentes especializados usando `AgentWorkflowBuilder`: pipelines secuenciales con pausa humana, análisis paralelo con síntesis ejecutiva, delegación dinámica (*handoff*) y juntas de equipo moderadas por IA (*group chat*).
+Ahora que dominas **Microsoft Foundry Agent Service**, aplicamos ese mismo modelo de gobernanza a los **4 patrones de orquestación multi-agente** (`Sequential`, `Concurrent`, `Handoff` y `Group Chat`). En cada módulo:
+1. Primero se **crean/aseguran en el mismo laboratorio** los agentes especialistas en **Foundry Agent Service** (`TestConfiguration.EnsureFoundryAgent` en C# / `await ensure_foundry_agent` en Python).
+2. Después, cada prueba **manda a llamar a esos agentes desde Foundry Agent Service** (`TestConfiguration.GetExistingFoundryAgent` / `await get_existing_foundry_agent`) **sin volverlos a crear**, verificando con `Assert.Equal` que la versión registrada en Foundry permanece intacta.
 
 ```mermaid
 flowchart TB
-    subgraph SEQ["09 · Sequential"]
+    subgraph SEQ["09 · Sequential (FoundryAgent)"]
       direction LR
-      SA["🔍 analista"] --> SW["✏️ writer"] --> SE["✨ editor"]
+      SA["🔍 analista<br/>(Foundry)"] --> SW["✏️ writer<br/>(Foundry)"] --> SE["✨ editor<br/>(Foundry)"]
     end
 
-    subgraph CONC["10 · Concurrent (Fan-Out / Fan-In)"]
+    subgraph CONC["10 · Concurrent (FoundryAgent Fan-Out / Fan-In)"]
       direction LR
-      CR["🔬 researcher"] & CM["📣 marketer"] & CL["⚖️ legal"] --> CS["📋 summarizer"]
+      CR["🔬 researcher<br/>(Foundry)"] & CM["📣 marketer<br/>(Foundry)"] & CL["⚖️ legal<br/>(Foundry)"] --> CS["📋 summarizer<br/>(Foundry)"]
     end
 
-    subgraph HAND["11 · Handoff (Rutas Restringidas)"]
+    subgraph HAND["11 · Handoff (FoundryAgent Rutas Restringidas)"]
       direction LR
-      HT["🎧 triage_agent"] --> HO["📦 order_agent"]
-      HT --> HRet["🔄 return_agent"]
-      HRet --> HRef["💳 refund_agent"]
+      HT["🎧 triage-agent<br/>(Foundry)"] --> HO["📦 order-agent<br/>(Foundry)"]
+      HT --> HRet["🔄 return-agent<br/>(Foundry)"]
+      HRet --> HRef["💳 refund-agent<br/>(Foundry)"]
     end
 
-    subgraph GC["12 · Group Chat (Junta Técnica)"]
+    subgraph GC["12 · Group Chat (Junta Técnica en Foundry)"]
       direction TB
-      TL["🧠 TechLead (Moderador IA)"]
+      TL["🧠 TechLead (Moderador Foundry)"]
       TL <--> GA["🏗️ Arquitecto"] & GD["👨‍💻 Desarrollador"] & GDBA["🗄️ DBA"] & GPM["📋 ProjectManager"]
     end
 ```
 
-### 📊 ¿Cuándo elegir cada patrón de orquestación?
+### 📊 ¿Cuándo elegir cada patrón de orquestación con Agentes de Foundry?
 
-| Patrón | Builder en C# | Cuándo usarlo | Ejemplo del taller |
+| Patrón | Builder en C# | Agentes en Foundry Agent Service | Ejemplo del taller |
 |---|---|---|---|
-| **Sequential** | `AgentWorkflowBuilder.BuildSequential(a, b, c)` | Proceso en etapas donde cada especialista refina el resultado del anterior | `analista → writer → editor` creando una campaña publicitaria (Módulo 09) |
-| **Concurrent** | `AgentWorkflowBuilder.BuildConcurrent(agents, aggregator)` | Quieres perspectivas independientes sobre el mismo problema al mismo tiempo | Investigación de mercado + Marketing + Legal evaluando un lanzamiento en paralelo (Módulo 10) |
-| **Handoff** | `AgentWorkflowBuilder.CreateHandoffBuilderWith(triage).WithHandoffs(...)` | Atención al cliente donde un agente transfiere el control al especialista adecuado | Soporte de pedidos, devoluciones y reembolsos con reglas de transición (Módulo 11) |
-| **Group Chat** | `AgentWorkflowBuilder.CreateGroupChatBuilderWith(managerFactory)` | Mesa redonda o comité técnico donde varios roles debaten y se retroalimentan | Junta de diseño entre Arquitecto, Desarrollador, DBA y PM moderada por un TechLead IA (Módulo 12) |
+| **Sequential** | `AgentWorkflowBuilder.BuildSequential(a, b, c)` | `analista`, `writer`, `editor`, `traductor-ingles`, `traductor-frances`, `writer-hitl` | Campaña publicitaria con pausa HITL y cadena de traducción (Módulo 09) |
+| **Concurrent** | `AgentWorkflowBuilder.BuildConcurrent(agents, aggregator)` | `researcher`, `marketer`, `legal`, `summarizer` | Investigación de mercado + Marketing + Legal evaluando un lanzamiento en paralelo (Módulo 10) |
+| **Handoff** | `AgentWorkflowBuilder.CreateHandoffBuilderWith(triage).WithHandoffs(...)` | `triage-agent`, `refund-agent`, `order-agent`, `return-agent` | Soporte de pedidos, devoluciones y reembolsos con reglas de transición (Módulo 11) |
+| **Group Chat** | `AgentWorkflowBuilder.CreateGroupChatBuilderWith(managerFactory)` | `Researcher`, `Writer`, `Orchestrator`, `Arquitecto`, `Desarrollador`, `DBA`, `ProjectManager`, `TechLead` | Junta de diseño entre Arquitecto, Desarrollador, DBA y PM moderada por un TechLead IA (Módulo 12) |
 
-### 📋 Pruebas del Bloque 3
+### 📋 Pruebas del Bloque 4
 
-| Módulo | Archivo | Pruebas incluidas | Comando para correrlo |
+| Módulo | Archivo | Pruebas incluidas (con Agentes de Foundry Agent Service) | Comando para correrlo |
 |---|---|---|---|
 | **09** | `09_OrchestrationSequential.cs` | • `Should_Run_Basic_Sequential_Pipeline_Analista_To_Writer`<br/>• `Should_Stream_Three_Agent_Sequential_Pipeline_Analista_Writer_Editor`<br/>• `Should_Chain_Only_Agent_Responses_In_Translation_Pipeline`<br/>• `Should_Pause_Sequential_Pipeline_For_Human_In_The_Loop_Review` | `dotnet test --filter "FullyQualifiedName~_09_"` |
 | **10** | `10_OrchestrationConcurrent.cs` | • `Should_Run_Concurrent_FanOut_With_Three_Experts`<br/>• `Should_Consolidate_Concurrent_Results_With_Custom_Aggregator_LLM`<br/>• `Should_Stream_Concurrent_Intermediate_Outputs` | `dotnet test --filter "FullyQualifiedName~_10_"` |
@@ -484,13 +571,15 @@ flowchart TB
 
 ---
 
-## 4️⃣ Bloque 4 · Workflows Determinísticos y Grafo de Agentes (Módulos 13 → 17)
+## 5️⃣ Bloque 5 · Workflows Determinísticos, Grafo de Agentes y Gobernanza Avanzada en Foundry (Módulos 13 → 17 + Foundry)
 
-> ⏱️ **30 minutos** · Archivos: `13_WorkflowsExecutors.cs` a `17_AgentsInWorkflows.cs`
+> ⏱️ **30 minutos** · Archivos: `13_WorkflowsExecutors.cs` a `17_AgentsInWorkflows.cs` y `18_FoundryAgents.cs`
 
 ### 🎯 Qué vas a aprender en este bloque
 
-Cómo funciona el motor de grafos de bajo nivel (`WorkflowBuilder`) que impulsa las orquestaciones: crear nodos determinísticos (`Executor<TIn, TOut>`), compartir estado, enrutar con predicados (`AddEdge<T>`), usar `AddSwitch` (*Switch-Case*), hacer *fan-out* selectivo (`AddFanOutEdge<T>`), construir bucles convergentes y convertir cualquier `AIAgent` en un nodo del grafo con `agent.BindAsExecutor(...)`.
+1. **Motor de grafos determinísticos (`WorkflowBuilder`, Módulos 13 → 15)**: crear nodos determinísticos (`Executor<TIn, TOut>`), compartir estado, enrutar con predicados (`AddEdge<T>`), usar `AddSwitch` (*Switch-Case*), hacer *fan-out* selectivo (`AddFanOutEdge<T>`) y construir bucles convergentes.
+2. **Coordinación manual y grafos híbridos con Agentes de Foundry Agent Service (Módulos 16 y 17)**: cómo crear agentes en Foundry en el mismo laboratorio, mandarlos a llamar sin recrearlos y conectarlos con `Task.WhenAll` o como nodos de un `WorkflowBuilder` usando `agent.BindAsExecutor(...)`.
+3. **Arquitectura de Gobernanza Empresarial con Microsoft Foundry Agent Service (Módulo 18)**: comparación completa entre inferencia directa (`AIProjectClient.AsAIAgent(model, ...)`) y agentes gobernados/versionados en el catálogo de Foundry (`FoundryAgent`).
 
 ```mermaid
 flowchart LR
@@ -507,39 +596,25 @@ flowchart LR
     end
 ```
 
-### 📋 Pruebas del Bloque 4
+### 🏛️ Resumen de Gobernanza en Microsoft Foundry Agent Service (C# ↔ Python)
+
+| Operación de Gobernanza | C# (`Helpers/TestConfiguration.cs`) | Python (`helpers/config.py`) |
+|---|---|---|
+| **1. Crear / asegurar agente en el laboratorio** | `TestConfiguration.EnsureFoundryAgent(name, instructions, description, tools)` | `await ensure_foundry_agent(name, instructions, description=..., tools=..., handoff_targets=...)` |
+| **2. Consultar metadatos/versión sin recrear** | `TestConfiguration.GetExistingFoundryAgentRecord(name)` | `await get_existing_foundry_agent_details(name)` |
+| **3. Mandar a llamar agente existente (sin recrear)** | `TestConfiguration.GetExistingFoundryAgent(name, localTools)` | `await get_existing_foundry_agent(name, tools=...)` |
+| **4. Orquestar agentes gobernados de Foundry** | `AgentWorkflowBuilder.BuildSequential(...)` / `BuildConcurrent(...)` / `CreateHandoffBuilderWith(...)` / `CreateGroupChatBuilderWith(...)` | `SequentialBuilder` / `ConcurrentBuilder` / `HandoffBuilder` / `GroupChatBuilder` |
+
+### 📋 Pruebas del Bloque 5
 
 | Módulo | Archivo | ¿Usa LLM? | Pruebas incluidas | Comando para correrlo |
 |---|---|:-:|---|---|
 | **13** | `13_WorkflowsExecutors.cs` | ❌ | • `Should_Run_Sequential_Workflow_With_Two_Executors`<br/>• `Should_Run_Three_Executor_Pipeline`<br/>• `Should_Share_State_Between_Executors` | `dotnet test --filter "FullyQualifiedName~_13_"` |
 | **14** | `14_WorkflowsEdges.cs` | ❌ | • `Should_Route_Through_Direct_Edges`<br/>• `Should_Route_Conditionally_To_Positive_Handler`<br/>• `Should_Route_Conditionally_To_Negative_Handler`<br/>• `Should_Route_With_Switch_Case_Edge_Group`<br/>• `Should_Fan_Out_With_Multi_Selection_Edge_Group` | `dotnet test --filter "FullyQualifiedName~_14_"` |
 | **15** | `15_WorkflowsEvents.cs` | ❌ | • `Should_Capture_Executor_Completed_Events`<br/>• `Should_Capture_Workflow_Output_Event`<br/>• `Should_Execute_Loop_Until_Number_Found` | `dotnet test --filter "FullyQualifiedName~_15_"` |
-| **16** | `16_MultipleAgents.cs` | ✅ | • `Should_Run_Writer_And_Critic_Sequentially`<br/>• `Should_Run_Three_Agent_Pipeline`<br/>• `Should_Run_Multiple_Agents_On_Same_Input` (`Task.WhenAll`) | `dotnet test --filter "FullyQualifiedName~_16_"` |
-| **17** | `17_AgentsInWorkflows.cs` | ✅ | • `Should_Run_Sequential_Agent_Workflow`<br/>• `Should_Run_Concurrent_Agent_Workflow`<br/>• `Should_Run_GroupChat_Agent_Workflow`<br/>• `Should_Run_Agent_Workflow_With_Manual_Edges`<br/>• `Should_Route_Conditionally_To_Negative_Agent` | `dotnet test --filter "FullyQualifiedName~_17_"` |
-
----
-
-## 5️⃣ Bloque 5 · Agentes Empresariales con Microsoft Foundry (Módulo 18)
-
-> ⏱️ **20 minutos** · Archivo: `18_FoundryAgents.cs`
-
-### 🎯 Qué vas a aprender en este bloque
-
-La diferencia práctica entre los **dos patrones de Microsoft Foundry** en `Microsoft.Agents.AI.Foundry` y cómo usarlos con la misma interfaz `AIAgent`:
-
-| Característica | 🔧 Patrón 1 · Inferencia Directa | ☁️ Patrón 2 · Agente Gestionado Versionado |
-|---|---|---|
-| **Cómo se crea en C#** | `projectClient.AsAIAgent(model, instructions, name, tools)` | `admin.CreateAgentVersion(...)` + `projectClient.AsAIAgent(agentRecord)` |
-| **Tipo devuelto** | `ChatClientAgent` (implementa `AIAgent`) | `FoundryAgent` (implementa `AIAgent`) |
-| **Dónde viven las instrucciones** | En tu código C# | En el proyecto de Microsoft Foundry (versionadas en el portal) |
-| **Herramientas soportadas** | `FoundryAITool` (`CodeInterpreter`, `WebSearch`) + funciones locales C# | Declaradas en la versión del agente en Foundry + funciones locales C# |
-| **Cuándo elegirlo** | Prototipado rápido o cuando las instrucciones/tools cambian dinámicamente por petición | Producción empresarial con gobernanza, catálogo de agentes y versionado en Foundry |
-
-### 📋 Pruebas del Bloque 5
-
-| Módulo | Archivo | Pruebas incluidas | Comando para correrlo |
-|---|---|---|---|
-| **18** | `18_FoundryAgents.cs` | • `Should_Run_Direct_Inference_With_Foundry_Client`<br/>• `Should_Use_Foundry_BuiltIn_Tools` (`CodeInterpreter` + `WebSearch`)<br/>• `Should_Use_Foundry_Agent_With_Local_Function_Tools`<br/>• `Should_Create_And_Run_Versioned_Foundry_Agent`<br/>• `Should_Maintain_Multi_Turn_Session_With_Foundry_Agent`<br/>• `Should_Compare_Direct_Foundry_Client_And_Managed_Foundry_Agent` | `dotnet test --filter "FullyQualifiedName~_18_"` |
+| **16** | `16_MultipleAgents.cs` | ✅ (Foundry) | • `Should_Run_Writer_And_Critic_Sequentially`<br/>• `Should_Run_Three_Agent_Pipeline`<br/>• `Should_Run_Multiple_Agents_On_Same_Input` (`Task.WhenAll`) | `dotnet test --filter "FullyQualifiedName~_16_"` |
+| **17** | `17_AgentsInWorkflows.cs` | ✅ (Foundry) | • `Should_Run_Sequential_Agent_Workflow`<br/>• `Should_Run_Concurrent_Agent_Workflow`<br/>• `Should_Run_GroupChat_Agent_Workflow`<br/>• `Should_Run_Agent_Workflow_With_Manual_Edges`<br/>• `Should_Route_Conditionally_To_Negative_Agent` | `dotnet test --filter "FullyQualifiedName~_17_"` |
+| **18** | `18_FoundryAgents.cs` | ✅ (Foundry) | • Crear agente versionado en Foundry, mandarlo a llamar sin recrearlo, herramientas hospedadas y orquestación Sequential + Concurrent | `dotnet test --filter "FullyQualifiedName~_18_"` |
 
 ---
 

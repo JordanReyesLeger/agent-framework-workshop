@@ -11,8 +11,8 @@ El protagonista del repositorio es el proyecto de pruebas xUnit en C# (**`01-Age
 | Ruta | Qué contiene |
 | --- | --- |
 | `AgentFrameworkWorkshop.sln` | Solución .NET 9 en la raíz del repositorio |
-| `01-AgentFrameworkTests/` | **Taller principal en C# (.NET 9 + xUnit)** · 19 módulos (`00`→`18`) y 69 pruebas ejecutables |
-| `01-AgentFrameworkTests/Helpers/TestConfiguration.cs` | Fábrica central de clientes (`IChatClient`, `ReasoningChatClient`, `AIProjectClient`) y agentes (`AIAgent`) |
+| `01-AgentFrameworkTests/` | **Taller principal en C# (.NET 9 + xUnit)** · 19 módulos (`00`→`18`) y 71 pruebas ejecutables |
+| `01-AgentFrameworkTests/Helpers/TestConfiguration.cs` | Fábrica central de clientes (`IChatClient`, `ReasoningChatClient`, `AIProjectClient`), provisión gobernada en Foundry (`EnsureFoundryAgent`), consumo sin recrear (`GetExistingFoundryAgent`) y agentes locales (`AIAgent`) |
 | `01-AgentFrameworkTests/Tests/` | Las 19 clases de pruebas (`00_BasicAgentCreation.cs` … `18_FoundryAgents.cs`) |
 | `01-AgentFrameworkTests/WORKSHOP.md` | Guía de referencia rápida de los 19 módulos en C# |
 | `01-AgentFrameworkTests-Python/` | **Espejo 1:1 en Python** · 19 Jupyter Notebooks (`notebooks/00_*.ipynb` … `18_*.ipynb`) |
@@ -54,7 +54,16 @@ AIAgent agent = TestConfiguration.CreateAgent(
 | `CreateChatClient()` | **Responses API + `ReasoningChatClient`** (default) | Default para todos los agentes (`UseResponsesApi = true`) |
 | `CreateReasoningChatClient()` | Responses API + `ReasoningChatClient` | Cuando quieres fijar explícitamente `ResponseReasoningEffortLevel` o `ResponseReasoningSummaryVerbosity` |
 | `CreateChatCompletionsClient()` | Chat Completions clásico | Solo si necesitas probar un escenario específico sin Responses API |
-| `CreateFoundryProjectClient()` | `AIProjectClient` (`Azure.AI.Projects`) | **Módulo 18**: agentes e inferencia sobre el proyecto de Microsoft Foundry |
+| `CreateFoundryProjectClient()` | `AIProjectClient` (`Azure.AI.Projects`) | Cliente del proyecto de Microsoft Foundry |
+| `EnsureFoundryAgent(...)` | **Microsoft Foundry Agent Service** (`CreateAgentVersion` idempotente + `ReasoningOptions`) | **Paso 1 de Gobernanza:** crea/asegura un agente versionado con razonamiento (`gpt-5.4`) en el catálogo de Foundry dentro del mismo laboratorio (reutiliza la versión si ya existe) |
+| `GetExistingFoundryAgent(...)` | **Microsoft Foundry Agent Service** (`admin.GetAgent` → `AsAIAgent`) | **Paso 2 de Gobernanza:** manda a llamar un agente YA existente en Foundry Agent Service **sin volverlo a crear** (usado en Módulo 18 y en todas las orquestaciones 09→12 y 16→17) |
+
+**Orden pedagógico de los 5 bloques del taller:**
+1. **Bloque 1 (Módulos 00 → 05):** Fundamentos del Agente
+2. **Bloque 2 (Módulos 06 → 08):** Memoria, Compactación, Contexto y Middleware
+3. **Bloque 3 (Módulo 18):** **Gobernanza de IA con Microsoft Foundry Agent Service** (crear agente en el laboratorio, mandarlo a llamar sin recrearlo y orquestarlo)
+4. **Bloque 4 (Módulos 09 → 12):** **Orquestaciones Multi-Agente utilizando los agentes gobernados de Foundry Agent Service** (`Sequential`, `Concurrent`, `Handoff`, `Group Chat`)
+5. **Bloque 5 (Módulos 13 → 17):** Workflows determinísticos (`13`→`15`) y grafos de agentes con Foundry (`16`→`17`)
 
 **Detalles críticos sobre modelos de razonamiento (`gpt-5.4`):**
 - **El resumen de razonamiento (`TextReasoningContent`) solo se expone por la Responses API**, nunca por Chat Completions en modelos OpenAI/GPT-5.

@@ -21,16 +21,16 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+_BASE_DIR = Path(__file__).resolve().parent.parent
+
 try:
     from dotenv import load_dotenv
 
-    load_dotenv()
+    load_dotenv(_BASE_DIR / ".env")
 except ImportError:  # pragma: no cover
     pass
 
 from agent_framework.openai import OpenAIChatClient
-
-_BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 @lru_cache(maxsize=1)
@@ -159,13 +159,15 @@ def create_chat_client() -> OpenAIChatClient:
 
 # ---------- Foundry ----------
 
+_ENSURED_LAB_AGENTS: dict[str, tuple[str, str]] = {}
+
 
 def get_foundry_endpoint() -> str:
-    """Endpoint del proyecto Foundry (FOUNDRY_PROJECT_ENDPOINT)."""
-    value = os.getenv("FOUNDRY_PROJECT_ENDPOINT")
+    """Endpoint del proyecto Foundry (FOUNDRY_PROJECT_ENDPOINT o AzureOpenAI:EndpointProject)."""
+    value = _get_optional("EndpointProject", "FOUNDRY_PROJECT_ENDPOINT")
     if not value:
         raise RuntimeError(
-            "Falta FOUNDRY_PROJECT_ENDPOINT. "
+            "Falta FOUNDRY_PROJECT_ENDPOINT (o AzureOpenAI.EndpointProject). "
             "Defínela en .env o como variable de entorno."
         )
     return value
@@ -176,7 +178,7 @@ def get_foundry_model() -> str:
 
 
 def get_foundry_agent_name() -> str:
-    return os.getenv("FOUNDRY_AGENT_NAME", "mi-agente-taller")
+    return _get_optional("FoundryAgentName", "FOUNDRY_AGENT_NAME", default="mi-agente-taller") or "mi-agente-taller"
 
 
 def create_foundry_client():
@@ -195,11 +197,199 @@ def create_foundry_client():
         )
     """
     from agent_framework.foundry import FoundryChatClient
-    from azure.identity.aio import AzureCliCredential
+    from azure.identity.aio import DefaultAzureCredential
 
     return FoundryChatClient(
         project_endpoint=get_foundry_endpoint(),
         model=get_foundry_model(),
-        credential=AzureCliCredential(),
+        credential=DefaultAzureCredential(),
     )
+
+
+async def ensure_foundry_agent(
+    agent_name: str,
+    instructions: str,
+    *,
+    description: str | None = None,
+    tools: list[Any] | None = None,
+    handoff_targets: list[str] | None = None,
+) -> tuple[str, str]:
+    """Paso 1 (Gobernanza en Microsoft Foundry Agent Service):
+    Asegura que el agente exista en el catálogo de Microsoft Foundry Agent Service
+    con el modelo de razonamiento (`gpt-5.4` + `Reasoning(effort="low", summary="detailed")`).
+    Si ya existe con la misma definición, NO crea una nueva versión sino que reutiliza la actual.
+    Retorna `(agent_name, version)`.
+    """
+    from azure.ai.projects.aio import AIProjectClient
+    from azure.ai.projects.models import FunctionTool as FoundryFunctionToolDef
+    from azure.ai.projects.models import PromptAgentDefinition, Reasoning
+    from azure.core.exceptions import ResourceNotFoundError
+    from azure.identity.aio import DefaultAzureCredential
+
+    foundry_tools: list[Any] = []
+    tool_names: list[str] = []
+
+    if tools:
+        for t in tools:
+            if hasattr(t, "name") and hasattr(t, "parameters") and callable(t.parameters):
+                foundry_tools.append(
+                    FoundryFunctionToolDef(
+                        name=t.name,
+                        description=getattr(t, "description", "") or "",
+                        parameters=t.parameters(),
+                        strict=False,
+                    )
+                )
+                tool_names.append(t.name)
+            else:
+                foundry_tools.append(t)
+                tool_names.append(getattr(t, "name", type(t).__name__))
+
+    if handoff_targets:
+        for target in handoff_targets:
+            ho_name = f"handoff_to_{target}"
+            if ho_name not in tool_names:
+                foundry_tools.append(
+                    FoundryFunctionToolDef(
+                        name=ho_name,
+                        description=f"Handoff to the {target} agent.",
+                        parameters={"type": "object", "properties": {}},
+                        strict=False,
+                    )
+                )
+                tool_names.append(ho_name)
+
+    model = get_foundry_model()
+    signature = f"{model}|{description}|{instructions.strip()}|{','.join(sorted(tool_names))}"
+
+    if agent_name in _ENSURED_LAB_AGENTS and _ENSURED_LAB_AGENTS[agent_name][0] == signature:
+        return agent_name, _ENSURED_LAB_AGENTS[agent_name][1]
+
+    credential = DefaultAzureCredential()
+    async with AIProjectClient(endpoint=get_foundry_endpoint(), credential=credential) as project:
+        try:
+            existing = await project.agents.get(agent_name=agent_name)
+            latest = existing.versions.get("latest") if isinstance(existing.versions, dict) else getattr(existing.versions, "latest", None)
+            if latest is not None:
+                defn = getattr(latest, "definition", None)
+                existing_instr = (getattr(defn, "instructions", "") or "").strip()
+                existing_model = getattr(defn, "model", "") or ""
+                existing_tools = getattr(defn, "tools", None) or []
+                existing_tool_names = sorted(
+                    getattr(et, "name", type(et).__name__) for et in existing_tools
+                )
+                if (
+                    existing_model.lower() == model.lower()
+                    and existing_instr == instructions.strip()
+                    and existing_tool_names == sorted(tool_names)
+                ):
+                    ver_str = str(getattr(latest, "version", "1"))
+                    _ENSURED_LAB_AGENTS[agent_name] = (signature, ver_str)
+                    await credential.close()
+                    return agent_name, ver_str
+        except ResourceNotFoundError:
+            pass
+
+        created = await project.agents.create_version(
+            agent_name=agent_name,
+            description=description,
+            definition=PromptAgentDefinition(
+                model=model,
+                instructions=instructions,
+                reasoning=Reasoning(effort="low", summary="detailed"),
+                tools=foundry_tools if foundry_tools else None,
+            ),
+        )
+        ver_str = str(created.version)
+        _ENSURED_LAB_AGENTS[agent_name] = (signature, ver_str)
+
+    await credential.close()
+    return agent_name, ver_str
+
+
+async def get_existing_foundry_agent_details(agent_name: str) -> dict[str, str]:
+    """Consulta un agente que YA existe en Microsoft Foundry Agent Service (`project.agents.get`)
+    SIN crear una versión nueva. Retorna un dict con `name`, `id` y `version`.
+    """
+    from azure.ai.projects.aio import AIProjectClient
+    from azure.identity.aio import DefaultAzureCredential
+
+    credential = DefaultAzureCredential()
+    async with AIProjectClient(endpoint=get_foundry_endpoint(), credential=credential) as project:
+        details = await project.agents.get(agent_name=agent_name)
+        latest = details.versions.get("latest") if isinstance(details.versions, dict) else getattr(details.versions, "latest", None)
+        version = str(getattr(latest, "version", "1")) if latest else "1"
+        description = getattr(latest, "description", None) if latest else None
+        result = {
+            "name": details.name,
+            "id": details.id,
+            "version": version,
+            "description": description or "",
+        }
+    await credential.close()
+    return result
+
+
+async def get_existing_foundry_agent(
+    agent_name: str,
+    *,
+    description: str | None = None,
+    tools: list[Any] | None = None,
+):
+    """Paso 2 (Consumo gobernado sin recrear):
+    Manda a llamar un agente YA existente en Microsoft Foundry Agent Service recuperándolo
+    por nombre y versión (`project.agents.get`) sin volverlo a crear.
+    Devuelve un agente conectado al `FoundryAgent` existente en el servicio, compatible con llamadas
+    directas y con todas las orquestaciones (`SequentialBuilder`, `ConcurrentBuilder`, `HandoffBuilder`, `GroupChatBuilder`).
+    """
+    from agent_framework import Agent
+    from agent_framework.foundry import FoundryAgent
+    from agent_framework_foundry._agent import _FoundryAgentChatClient
+    from azure.identity.aio import DefaultAzureCredential
+
+    class _GovernedFoundryAgentChatClient(_FoundryAgentChatClient):
+        async def _prepare_options(self, messages, options, **kwargs):
+            opts = dict(options) if options else {}
+            # Foundry Agent Service no permite enviar 'text'/'text_format' en el request cuando se usa agent_reference;
+            # si un orquestador (como GroupChatBuilder) pasa response_format, lo removemos del wire payload
+            # para que el agente responda con el JSON solicitado en las instrucciones y GroupChat lo parsee.
+            opts.pop("response_format", None)
+            run_options = await super()._prepare_options(messages, opts, **kwargs)
+            run_options.pop("text", None)
+            run_options.pop("text_format", None)
+            return run_options
+
+    class GovernedFoundryAgent(Agent):
+        def run(self, messages=None, *, stream: bool = False, **kwargs):
+            if stream:
+                return super().run(messages, stream=True, **kwargs)
+
+            async def _run_in_current_task():
+                return await super(GovernedFoundryAgent, self).run(messages, stream=False, **kwargs)
+
+            return _run_in_current_task()
+
+    info = await get_existing_foundry_agent_details(agent_name)
+    resolved_description = description or info["description"] or f"Agente gobernado {agent_name} en Foundry"
+
+    raw_foundry_agent = FoundryAgent(
+        project_endpoint=get_foundry_endpoint(),
+        agent_name=agent_name,
+        agent_version=info["version"],
+        name=agent_name,
+        description=resolved_description,
+        credential=DefaultAzureCredential(),
+        tools=tools,
+        client_type=_GovernedFoundryAgentChatClient,
+        require_per_service_call_history_persistence=True,
+    )
+
+    return GovernedFoundryAgent(
+        client=raw_foundry_agent.client,
+        name=agent_name,
+        description=resolved_description,
+        tools=tools,
+        require_per_service_call_history_persistence=True,
+    )
+
 

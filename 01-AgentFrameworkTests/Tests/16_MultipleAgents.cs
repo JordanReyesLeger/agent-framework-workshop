@@ -20,28 +20,35 @@ public class _16_MultipleAgents
         _output = output;
     }
 
+    private static AIAgent GetExistingLabFoundryAgent(string name, string instructions, string? description = null)
+    {
+        var ver = TestConfiguration.EnsureFoundryAgent(
+            agentName: name,
+            description: description ?? $"Agente {name} gobernado en Foundry Agent Service",
+            instructions: instructions);
+
+        Assert.Equal(ver.Version, TestConfiguration.GetExistingFoundryAgentRecord(name).GetLatestVersion().Version);
+        return TestConfiguration.GetExistingFoundryAgent(name);
+    }
+
     // ---------- Pruebas ----------
 
     /// <summary>
-    /// Ejecuta dos agentes en secuencia: un escritor genera contenido
-    /// y un crítico lo evalúa. La salida del escritor se pasa como entrada al crítico.
-    ///
-    /// Patrón:
-    /// 1. Agente escritor recibe un tema y genera un párrafo
-    /// 2. Agente crítico recibe el párrafo y genera una evaluación
+    /// Ejecuta dos agentes gobernados en Foundry Agent Service en secuencia: un escritor genera contenido
+    /// y un crítico lo evalúa. Primero se aseguran en el laboratorio y luego se mandan a llamar sin recrearlos.
     /// </summary>
     [Fact]
     public async Task Should_Run_Writer_And_Critic_Sequentially()
     {
-        // Agente 1: Escritor creativo
-        AIAgent writer = TestConfiguration.CreateAgent(
-            instructions: "Eres un escritor creativo. Escribe un párrafo corto (máximo 3 oraciones) sobre el tema proporcionado. Sé conciso y creativo.",
-            name: "Escritor");
+        // Agente 1: Escritor creativo (recuperado de Foundry Agent Service sin recrear)
+        AIAgent writer = GetExistingLabFoundryAgent(
+            name: "Escritor",
+            instructions: "Eres un escritor creativo. Escribe un párrafo corto (máximo 3 oraciones) sobre el tema proporcionado. Sé conciso y creativo.");
 
-        // Agente 2: Crítico literario
-        AIAgent critic = TestConfiguration.CreateAgent(
-            instructions: "Eres un crítico literario estricto. Evalúa el texto proporcionado en una oración breve indicando un aspecto positivo y uno a mejorar. Sé directo.",
-            name: "Critico");
+        // Agente 2: Crítico literario (recuperado de Foundry Agent Service sin recrear)
+        AIAgent critic = GetExistingLabFoundryAgent(
+            name: "Critico",
+            instructions: "Eres un crítico literario estricto. Evalúa el texto proporcionado en una oración breve indicando un aspecto positivo y uno a mejorar. Sé directo.");
 
         // Paso 1: El escritor genera contenido
         AgentSession writerSession = await writer.CreateSessionAsync();
@@ -75,19 +82,19 @@ public class _16_MultipleAgents
     public async Task Should_Run_Three_Agent_Pipeline()
     {
         // Agente 1: Redactor — genera un texto técnico breve
-        AIAgent redactor = TestConfiguration.CreateAgent(
-            instructions: "Eres un redactor técnico. Escribe una explicación breve (2-3 oraciones) sobre el concepto proporcionado. Usa lenguaje claro y preciso. Responde en español.",
-            name: "Redactor");
+        AIAgent redactor = GetExistingLabFoundryAgent(
+            name: "Redactor",
+            instructions: "Eres un redactor técnico. Escribe una explicación breve (2-3 oraciones) sobre el concepto proporcionado. Usa lenguaje claro y preciso. Responde en español.");
 
         // Agente 2: Traductor — traduce al inglés
-        AIAgent translator = TestConfiguration.CreateAgent(
-            instructions: "Eres un traductor profesional. Traduce el texto proporcionado al inglés. Solo responde con la traducción, sin agregar notas ni explicaciones.",
-            name: "Traductor");
+        AIAgent translator = GetExistingLabFoundryAgent(
+            name: "Traductor",
+            instructions: "Eres un traductor profesional. Traduce el texto proporcionado al inglés. Solo responde con la traducción, sin agregar notas ni explicaciones.");
 
         // Agente 3: Resumidor — crea un resumen de una línea en español
-        AIAgent summarizer = TestConfiguration.CreateAgent(
-            instructions: "Eres un resumidor. Crea un resumen de una sola oración del texto proporcionado. Sé extremadamente conciso. Responde en español.",
-            name: "Resumidor");
+        AIAgent summarizer = GetExistingLabFoundryAgent(
+            name: "Resumidor",
+            instructions: "Eres un resumidor. Crea un resumen de una sola oración del texto proporcionado. Sé extremadamente conciso. Responde en español.");
 
         // Pipeline: Redactor → Traductor → Resumidor
         string topic = "¿Qué es un contenedor Docker?";
@@ -139,9 +146,9 @@ public class _16_MultipleAgents
         // 🚀 Ejecución en paralelo con Task.WhenAll (equivalente a asyncio.gather en Python)
         var tasks = agents.Select(async item =>
         {
-            AIAgent agent = TestConfiguration.CreateAgent(
-                instructions: item.Instructions,
-                name: item.Name);
+            AIAgent agent = GetExistingLabFoundryAgent(
+                name: item.Name,
+                instructions: item.Instructions);
 
             AgentSession session = await agent.CreateSessionAsync();
             AgentResponse response = await agent.RunAsync(inputMessage, session);

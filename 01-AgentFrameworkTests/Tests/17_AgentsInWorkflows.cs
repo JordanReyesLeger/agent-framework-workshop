@@ -72,29 +72,36 @@ public class _17_AgentsInWorkflows
         return (sb.ToString(), finalOutput?.As<List<ChatMessage>>());
     }
 
+    private static AIAgent GetExistingLabFoundryAgent(string name, string instructions, string? description = null)
+    {
+        var ver = TestConfiguration.EnsureFoundryAgent(
+            agentName: name,
+            description: description ?? $"Agente {name} gobernado en Foundry Agent Service",
+            instructions: instructions);
+
+        Assert.Equal(ver.Version, TestConfiguration.GetExistingFoundryAgentRecord(name).GetLatestVersion().Version);
+        return TestConfiguration.GetExistingFoundryAgent(name);
+    }
+
     // ---------- Pruebas ----------
 
     /// <summary>
-    /// Workflow secuencial de agentes: Escritor → Traductor.
+    /// Workflow secuencial de agentes de Foundry Agent Service: Escritor → Traductor.
     /// AgentWorkflowBuilder.BuildSequential conecta los agentes como ejecutores
     /// en un pipeline donde la salida del primero alimenta al siguiente.
-    ///
-    /// A diferencia del Módulo 12 (coordinación manual con CreateSessionAsync/RunAsync),
-    /// aquí el framework maneja la orquestación, el paso de mensajes entre agentes,
-    /// y el streaming de eventos automáticamente.
     /// </summary>
     [Fact]
     public async Task Should_Run_Sequential_Agent_Workflow()
     {
-        // Crear agentes con instrucciones específicas
-        AIAgent writer = TestConfiguration.CreateAgent(
+        // Asegurar en el laboratorio y mandar a llamar desde Foundry Agent Service sin volverlos a crear
+        AIAgent writer = GetExistingLabFoundryAgent(
+            name: "Escritor-Wf",
             instructions: "Eres un escritor creativo. Escribe exactamente 2 oraciones sobre el tema proporcionado. Responde solo con el texto, sin encabezados.",
-            name: "Escritor",
             description: "Genera contenido creativo en español");
 
-        AIAgent translator = TestConfiguration.CreateAgent(
+        AIAgent translator = GetExistingLabFoundryAgent(
+            name: "Traductor-Wf",
             instructions: "Eres un traductor profesional. Traduce el texto completo al inglés. Responde solo con la traducción.",
-            name: "Traductor",
             description: "Traduce texto del español al inglés");
 
         // BuildSequential crea un workflow pipeline:
@@ -132,14 +139,14 @@ public class _17_AgentsInWorkflows
     [Fact]
     public async Task Should_Run_Concurrent_Agent_Workflow()
     {
-        AIAgent optimist = TestConfiguration.CreateAgent(
+        AIAgent optimist = GetExistingLabFoundryAgent(
+            name: "Optimista-Wf",
             instructions: "Eres un analista extremadamente optimista. Analiza el tema proporcionado en una oración destacando solo aspectos positivos. Responde en español.",
-            name: "Optimista",
             description: "Analiza de forma optimista");
 
-        AIAgent pessimist = TestConfiguration.CreateAgent(
+        AIAgent pessimist = GetExistingLabFoundryAgent(
+            name: "Pesimista-Wf",
             instructions: "Eres un analista muy pesimista. Analiza el tema proporcionado en una oración señalando solo riesgos y problemas. Responde en español.",
-            name: "Pesimista",
             description: "Analiza de forma pesimista");
 
         // BuildConcurrent ejecuta los agentes en paralelo con el mismo input
@@ -176,19 +183,19 @@ public class _17_AgentsInWorkflows
     [Fact]
     public async Task Should_Run_GroupChat_Agent_Workflow()
     {
-        AIAgent developer = TestConfiguration.CreateAgent(
+        AIAgent developer = GetExistingLabFoundryAgent(
+            name: "Desarrollador-Wf",
             instructions: "Eres un desarrollador de software. En las discusiones, aporta la perspectiva técnica sobre viabilidad e implementación. Responde en 1-2 oraciones concisas en español.",
-            name: "Desarrollador",
             description: "Aporta perspectiva técnica de desarrollo de software");
 
-        AIAgent designer = TestConfiguration.CreateAgent(
+        AIAgent designer = GetExistingLabFoundryAgent(
+            name: "Disenador-Wf",
             instructions: "Eres un diseñador UX/UI. En las discusiones, aporta la perspectiva de experiencia de usuario y diseño visual. Responde en 1-2 oraciones concisas en español.",
-            name: "Disenador",
             description: "Aporta perspectiva de diseño UX/UI");
 
-        AIAgent productManager = TestConfiguration.CreateAgent(
+        AIAgent productManager = GetExistingLabFoundryAgent(
+            name: "GerenteProducto-Wf",
             instructions: "Eres un gerente de producto. En las discusiones, aporta la perspectiva de negocio, priorización y valor para el cliente. Responde en 1-2 oraciones concisas en español.",
-            name: "GerenteProducto",
             description: "Aporta perspectiva de negocio y producto");
 
         // CreateGroupChatBuilderWith configura el gestor de turnos
@@ -235,15 +242,15 @@ public class _17_AgentsInWorkflows
     [Fact]
     public async Task Should_Run_Agent_Workflow_With_Manual_Edges()
     {
-        // 1. Crear agentes AI
-        AIAgent investigador = TestConfiguration.CreateAgent(
+        // 1. Asegurar en el laboratorio y mandar a llamar desde Foundry Agent Service sin recrearlos
+        AIAgent investigador = GetExistingLabFoundryAgent(
+            name: "Investigador-Wf",
             instructions: "Eres un investigador. Dado un tema, escribe exactamente 2 datos curiosos sobre él. Responde solo con los datos, sin encabezados ni numeración.",
-            name: "Investigador",
             description: "Investiga datos curiosos sobre un tema");
 
-        AIAgent resumidor = TestConfiguration.CreateAgent(
+        AIAgent resumidor = GetExistingLabFoundryAgent(
+            name: "Resumidor-Wf",
             instructions: "Eres un editor. Toma el texto proporcionado y genera un resumen de una sola oración que capture la esencia. Responde solo con el resumen.",
-            name: "Resumidor",
             description: "Resume texto en una oración");
 
         // 2. Convertir agentes a ExecutorBinding usando BindAsExecutor
@@ -307,23 +314,22 @@ public class _17_AgentsInWorkflows
     [Fact]
     public async Task Should_Route_Conditionally_To_Negative_Agent()
     {
-        // 1. Crear los agentes
-        // Clasificador: analiza sentimiento y responde con POSITIVO o NEGATIVO
-        AIAgent clasificador = TestConfiguration.CreateAgent(
+        // 1. Asegurar en el laboratorio y mandar a llamar desde Foundry Agent Service sin recrearlos
+        AIAgent clasificador = GetExistingLabFoundryAgent(
+            name: "Clasificador-Wf",
             instructions: "Eres un clasificador de sentimientos. Analiza el texto y responde SOLAMENTE " +
                           "con la palabra 'POSITIVO' si el sentimiento es positivo, o 'NEGATIVO' si es negativo. " +
                           "No incluyas ninguna otra palabra ni explicación.",
-            name: "Clasificador",
             description: "Clasifica el sentimiento como POSITIVO o NEGATIVO");
 
-        AIAgent optimista = TestConfiguration.CreateAgent(
+        AIAgent optimista = GetExistingLabFoundryAgent(
+            name: "Optimista-Cond",
             instructions: "Eres un agente optimista. Responde de forma alegre y motivadora en una oración en español.",
-            name: "Optimista",
             description: "Responde de forma optimista");
 
-        AIAgent pesimista = TestConfiguration.CreateAgent(
+        AIAgent pesimista = GetExistingLabFoundryAgent(
+            name: "Pesimista-Cond",
             instructions: "Eres un agente pesimista. Responde señalando riesgos y dificultades en una oración en español.",
-            name: "Pesimista",
             description: "Responde de forma pesimista");
 
         // 2. Configurar opciones de host

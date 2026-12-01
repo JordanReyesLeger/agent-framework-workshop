@@ -106,9 +106,15 @@ export AZURE_OPENAI_MODEL="gpt-4o"
 - ✅ Para equipos de varios desarrolladores, usa **Azure Key Vault** + variables de entorno inyectadas por el pipeline en lugar de archivos locales.
 - ✅ Rota API keys periódicamente desde el portal Azure.
 
-## 📚 Notebooks del workshop
+## 🗺️ Orden pedagógico del taller
 
-Sigue el orden numérico — cada notebook explica conceptos nuevos basándose en los anteriores.
+1. **Bloque 1 (Módulos 00 → 05):** Fundamentos del Agente
+2. **Bloque 2 (Módulos 06 → 08):** Memoria, Compactación, Contexto y Middleware
+3. **Bloque 3 (Módulo 18):** **Gobernanza de IA con Microsoft Foundry Agent Service** — cómo crear/registrar un agente con razonamiento (`gpt-5.4`) en el mismo laboratorio (`ensure_foundry_agent`), mandarlo a llamar sin volverlo a crear (`get_existing_foundry_agent`) y orquestarlo
+4. **Bloque 4 (Módulos 09 → 12):** **Orquestaciones Multi-Agente (`Sequential`, `Concurrent`, `Handoff`, `GroupChat`) utilizando los agentes gobernados de Foundry Agent Service**
+5. **Bloque 5 (Módulos 13 → 17):** Workflows determinísticos (`13`→`15`) y grafos de agentes con Foundry (`16`→`17`)
+
+## 📚 Notebooks del workshop
 
 | # | Notebook | Tema |
 |---|----------|------|
@@ -121,16 +127,16 @@ Sigue el orden numérico — cada notebook explica conceptos nuevos basándose e
 | 06 | [06_conversations_sessions.ipynb](notebooks/06_conversations_sessions.ipynb) | Conversaciones y sesiones |
 | 07 | [07_context_providers.ipynb](notebooks/07_context_providers.ipynb) | Context providers |
 | 08 | [08_agent_pipeline_middleware.ipynb](notebooks/08_agent_pipeline_middleware.ipynb) | Pipeline y middleware |
-| 09 | [09_orchestration_sequential.ipynb](notebooks/09_orchestration_sequential.ipynb) | 🆕 Orchestration: **Sequential** |
-| 10 | [10_orchestration_concurrent.ipynb](notebooks/10_orchestration_concurrent.ipynb) | 🆕 Orchestration: **Concurrent** |
-| 11 | [11_orchestration_handoff.ipynb](notebooks/11_orchestration_handoff.ipynb) | 🆕 Orchestration: **Handoff** |
-| 12 | [12_orchestration_groupchat.ipynb](notebooks/12_orchestration_groupchat.ipynb) | 🆕 Orchestration: **Group Chat** |
+| **18** | [18_foundry_agents.ipynb](notebooks/18_foundry_agents.ipynb) | 🏛️ **Bloque 3 · Gobernanza de IA en Microsoft Foundry Agent Service** (crear, llamar sin recrear y orquestar) |
+| **09** | [09_orchestration_sequential.ipynb](notebooks/09_orchestration_sequential.ipynb) | 🎼 **Bloque 4 · Orchestration: Sequential** (con agentes de Foundry Agent Service) |
+| **10** | [10_orchestration_concurrent.ipynb](notebooks/10_orchestration_concurrent.ipynb) | 🎼 **Bloque 4 · Orchestration: Concurrent** (con agentes de Foundry Agent Service) |
+| **11** | [11_orchestration_handoff.ipynb](notebooks/11_orchestration_handoff.ipynb) | 🎼 **Bloque 4 · Orchestration: Handoff** (con agentes de Foundry Agent Service) |
+| **12** | [12_orchestration_groupchat.ipynb](notebooks/12_orchestration_groupchat.ipynb) | 🎼 **Bloque 4 · Orchestration: Group Chat** (con agentes de Foundry Agent Service) |
 | 13 | [13_workflows_executors.ipynb](notebooks/13_workflows_executors.ipynb) | Workflows: ejecutores (low-level) |
 | 14 | [14_workflows_edges.ipynb](notebooks/14_workflows_edges.ipynb) | Workflows: edges condicionales |
 | 15 | [15_workflows_events.ipynb](notebooks/15_workflows_events.ipynb) | Workflows: eventos y loops |
-| 16 | [16_multiple_agents.ipynb](notebooks/16_multiple_agents.ipynb) | Múltiples agentes coordinados manualmente |
-| 17 | [17_agents_in_workflows.ipynb](notebooks/17_agents_in_workflows.ipynb) | Agentes como nodos en `WorkflowBuilder` |
-| 18 | [18_foundry_agents.ipynb](notebooks/18_foundry_agents.ipynb) | 🆕 Agentes con **Microsoft Foundry** |
+| 16 | [16_multiple_agents.ipynb](notebooks/16_multiple_agents.ipynb) | Múltiples agentes de Foundry coordinados manualmente |
+| 17 | [17_agents_in_workflows.ipynb](notebooks/17_agents_in_workflows.ipynb) | Agentes de Foundry como nodos en `WorkflowBuilder` |
 
 > 💡 Los **Módulos 13-15** (workflows determinísticos) no necesitan Azure OpenAI — puedes probarlos sin credenciales.
 > 💡 El **Módulo 18** (Foundry) requiere un proyecto de Microsoft Foundry configurado.

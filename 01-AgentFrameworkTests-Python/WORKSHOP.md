@@ -1,12 +1,18 @@
 # 📖 Workshop: Microsoft Agent Framework — Python · Guía detallada
 
-> Esta guía complementa los [18 notebooks](./notebooks/) con un índice rápido de qué se aprende en cada uno y una tabla de equivalencias entre C# y Python.
+> Esta guía complementa los [19 notebooks](./notebooks/) con un índice rápido de qué se aprende en cada uno, el orden pedagógico recomendado y una tabla de equivalencias entre C# y Python.
+
+## 🗺️ Orden pedagógico recomendado
+
+1. **Bloque 1 (Módulos 00 → 05):** Fundamentos del Agente
+2. **Bloque 2 (Módulos 06 → 08):** Memoria, Compactación, Contexto y Middleware
+3. **Bloque 3 (Módulo 18):** **Gobernanza de IA con Microsoft Foundry Agent Service** — crear el agente en el laboratorio (`ensure_foundry_agent`), mandarlo a llamar sin volverlo a crear (`get_existing_foundry_agent`) y orquestarlo
+4. **Bloque 4 (Módulos 09 → 12):** **Orquestaciones Multi-Agente utilizando los agentes gobernados de Foundry Agent Service**
+5. **Bloque 5 (Módulos 13 → 17):** Workflows determinísticos y grafos de agentes
 
 ## 🎓 Plan de aprendizaje
 
-Recorre los notebooks en orden. Cada uno presenta conceptos nuevos basándose en los anteriores y termina con un resumen + link al siguiente.
-
-| # | Notebook | Conceptos principales | ¿Necesita Azure OpenAI? |
+| # | Notebook | Conceptos principales | ¿Necesita Azure OpenAI / Foundry? |
 |---|----------|------------------------|--------------------------|
 | 00 | [00_basic_agent_creation](./notebooks/00_basic_agent_creation.ipynb) | `Agent(client, instructions, name, description)`, `await agent.run(...)` | ✅ |
 | 01 | [01_running_agents](./notebooks/01_running_agents.ipynb) | Streaming con `stream=True`, `options={"temperature":..., "max_tokens":...}` | ✅ |
@@ -17,15 +23,16 @@ Recorre los notebooks en orden. Cada uno presenta conceptos nuevos basándose en
 | 06 | [06_conversations_sessions](./notebooks/06_conversations_sessions.ipynb) | `agent.create_session()`, `session.state` como dict de estado | ✅ |
 | 07 | [07_context_providers](./notebooks/07_context_providers.ipynb) | Subclase de `ContextProvider`, `before_run`, `context.extend_instructions` | ✅ |
 | 08 | [08_agent_pipeline_middleware](./notebooks/08_agent_pipeline_middleware.ipynb) | Middleware función `async def mw(ctx, call_next)`, patrón cebolla | ✅ |
-| **09** | [**09_orchestration_sequential**](./notebooks/09_orchestration_sequential.ipynb) | 🆕 `SequentialBuilder(participants=[...])`, `chain_only_agent_responses`, `intermediate_output_from` | ✅ |
-| **10** | [**10_orchestration_concurrent**](./notebooks/10_orchestration_concurrent.ipynb) | 🆕 `ConcurrentBuilder(participants=[...])`, `.with_aggregator(...)`, fan-out paralelo | ✅ |
-| **11** | [**11_orchestration_handoff**](./notebooks/11_orchestration_handoff.ipynb) | 🆕 `HandoffBuilder`, `.with_start_agent`, `.add_handoff`, `HandoffAgentUserRequest` | ✅ |
-| **12** | [**12_orchestration_groupchat**](./notebooks/12_orchestration_groupchat.ipynb) | 🆕 `GroupChatBuilder`, `selection_func`, `orchestrator_agent`, round-robin | ✅ |
+| **18** | [**18_foundry_agents**](./notebooks/18_foundry_agents.ipynb) | 🆕 **Gobernanza de IA en Foundry Agent Service:** `ensure_foundry_agent`, `get_existing_foundry_agent` (sin recrear) y orquestación Sequential + Concurrent | ✅ (Foundry) |
+| **09** | [**09_orchestration_sequential**](./notebooks/09_orchestration_sequential.ipynb) | 🆕 `SequentialBuilder(participants=[...])` con agentes de Foundry Agent Service recuperados sin recrear | ✅ (Foundry) |
+| **10** | [**10_orchestration_concurrent**](./notebooks/10_orchestration_concurrent.ipynb) | 🆕 `ConcurrentBuilder(participants=[...])` + `.with_aggregator(...)` con agentes de Foundry Agent Service | ✅ (Foundry) |
+| **11** | [**11_orchestration_handoff**](./notebooks/11_orchestration_handoff.ipynb) | 🆕 `HandoffBuilder`, `.with_start_agent`, `.add_handoff` con agentes de Foundry Agent Service | ✅ (Foundry) |
+| **12** | [**12_orchestration_groupchat**](./notebooks/12_orchestration_groupchat.ipynb) | 🆕 `GroupChatBuilder`, `selection_func`, `orchestrator_agent` con agentes de Foundry Agent Service | ✅ (Foundry) |
 | 13 | [13_workflows_executors](./notebooks/13_workflows_executors.ipynb) | `Executor` + `@handler`, `@executor`, `WorkflowBuilder`, `ctx.send_message` / `yield_output` | ❌ |
 | 14 | [14_workflows_edges](./notebooks/14_workflows_edges.ipynb) | `add_edge(A, B, condition=lambda msg: ...)` | ❌ |
 | 15 | [15_workflows_events](./notebooks/15_workflows_events.ipynb) | `workflow.run(input, stream=True)`, eventos, patrón loop convergente | ❌ |
-| 16 | [16_multiple_agents](./notebooks/16_multiple_agents.ipynb) | Coordinación manual de varios agentes con `agent.run()` + `asyncio.gather` | ✅ |
-| 17 | [17_agents_in_workflows](./notebooks/17_agents_in_workflows.ipynb) | Agentes como nodos en `WorkflowBuilder` (low-level) | ✅ |
+| 16 | [16_multiple_agents](./notebooks/16_multiple_agents.ipynb) | Coordinación manual de agentes de Foundry Agent Service con `agent.run()` + `asyncio.gather` | ✅ (Foundry) |
+| 17 | [17_agents_in_workflows](./notebooks/17_agents_in_workflows.ipynb) | Agentes de Foundry Agent Service como nodos en `WorkflowBuilder` | ✅ (Foundry) |
 
 > 💡 Los notebooks **13-15** son completamente determinísticos (no usan LLM) — útiles para entender workflows sin gastar tokens.
 >

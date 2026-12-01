@@ -1,8 +1,13 @@
 using System.ClientModel;
+using System.Collections.Concurrent;
+using System.Text.Json;
+using Azure.AI.Extensions.OpenAI;
 using Azure.AI.OpenAI;
 using Azure.AI.Projects;
+using Azure.AI.Projects.Agents;
 using Azure.Identity;
 using Microsoft.Agents.AI;
+using Microsoft.Agents.AI.Foundry;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using OpenAI.Chat;
@@ -84,6 +89,46 @@ public sealed class ReasoningChatClient : DelegatingChatClient
         ChatOptions? options = null,
         CancellationToken cancellationToken = default)
         => base.GetStreamingResponseAsync(messages, ApplyReasoning(options), cancellationToken);
+}
+
+/// <summary>
+/// Limpia metadatos internos (<c>RawRepresentation</c> e ítems <c>rs_...</c> de razonamiento)
+/// de mensajes previos de otros agentes cuando varios <see cref="FoundryAgent"/> participan
+/// en una misma orquestación multi-agente (Sequential, Concurrent, Handoff o GroupChat).
+/// </summary>
+internal sealed class FoundryOrchestrationSanitizingChatClient(IChatClient innerClient)
+    : DelegatingChatClient(innerClient)
+{
+    private static IEnumerable<Microsoft.Extensions.AI.ChatMessage> SanitizeMessages(
+        IEnumerable<Microsoft.Extensions.AI.ChatMessage> messages)
+    {
+        foreach (var msg in messages)
+        {
+            if (msg.Role == ChatRole.Assistant && !msg.Contents.OfType<FunctionCallContent>().Any())
+            {
+                yield return new Microsoft.Extensions.AI.ChatMessage(ChatRole.Assistant, msg.Text ?? string.Empty)
+                {
+                    AuthorName = msg.AuthorName
+                };
+            }
+            else
+            {
+                yield return msg;
+            }
+        }
+    }
+
+    public override Task<ChatResponse> GetResponseAsync(
+        IEnumerable<Microsoft.Extensions.AI.ChatMessage> messages,
+        ChatOptions? options = null,
+        CancellationToken cancellationToken = default)
+        => base.GetResponseAsync(SanitizeMessages(messages), options, cancellationToken);
+
+    public override IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+        IEnumerable<Microsoft.Extensions.AI.ChatMessage> messages,
+        ChatOptions? options = null,
+        CancellationToken cancellationToken = default)
+        => base.GetStreamingResponseAsync(SanitizeMessages(messages), options, cancellationToken);
 }
 
 /// <summary>
@@ -234,13 +279,170 @@ public static class TestConfiguration
         return _azureClient.Value.GetChatClient(deployment);
     }
 
+    private static readonly Lazy<AIProjectClient> _foundryProjectClient = new(() =>
+        new AIProjectClient(new Uri(EndpointProject), new DefaultAzureCredential()));
+
+    private static readonly ConcurrentDictionary<string, (string Signature, ProjectsAgentVersion Version)> _ensuredLabAgents =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly JsonElement _handoffParametersSchema = JsonDocument.Parse(
+        """{"type":"object","properties":{"reasonForHandoff":{"description":"The reason for the handoff","type":["string","null"]}},"required":["reasonForHandoff"]}""")
+        .RootElement.Clone();
+
     /// <summary>
     /// Crea un <see cref="AIProjectClient"/> apuntando al proyecto de Microsoft Foundry configurado.
     /// Requiere autenticación por token (DefaultAzureCredential / az login).
     /// </summary>
-    public static AIProjectClient CreateFoundryProjectClient()
+    public static AIProjectClient CreateFoundryProjectClient() => _foundryProjectClient.Value;
+
+    /// <summary>
+    /// Crea una declaración de herramienta de handoff compatible con <c>HandoffWorkflowBuilder</c>
+    /// (<c>handoff_to_1</c>, <c>handoff_to_2</c>, etc.) para registrarla en Foundry Agent Service.
+    /// </summary>
+    public static AIFunctionDeclaration CreateHandoffToolDeclaration(int index, string description)
+        => AIFunctionFactory.CreateDeclaration($"handoff_to_{index}", description, _handoffParametersSchema);
+
+    /// <summary>
+    /// Paso 1 (Gobernanza en Microsoft Foundry Agent Service):
+    /// Asegura que el agente exista en el catálogo de Microsoft Foundry Agent Service con el modelo
+    /// de razonamiento configurado (<see cref="DeploymentName"/> + <see cref="ReasoningEffort"/>).
+    /// Si el agente ya existe en Foundry con la misma definición e instrucciones, NO crea una nueva versión,
+    /// sino que reutiliza la versión existente en el servicio.
+    /// </summary>
+    public static ProjectsAgentVersion EnsureFoundryAgent(
+        string agentName,
+        string instructions,
+        string? description = null,
+        IList<AITool>? tools = null)
     {
-        return new AIProjectClient(new Uri(EndpointProject), new DefaultAzureCredential());
+        var responseTools = new List<ResponseTool>();
+        var toolNames = new List<string>();
+
+        if (tools is not null)
+        {
+            foreach (var tool in tools)
+            {
+                if (tool.GetService<ResponseTool>() is ResponseTool rt)
+                {
+                    responseTools.Add(rt);
+                    toolNames.Add(rt.GetType().Name);
+                }
+                else if (tool is AIFunctionDeclaration fn)
+                {
+                    responseTools.Add(fn.AsOpenAIResponseTool());
+                    toolNames.Add(fn.Name);
+                }
+            }
+        }
+
+        string signature = $"{DeploymentName}|{ReasoningEffort}|{ReasoningSummary}|{description}|{instructions}|{string.Join(",", toolNames)}";
+
+        if (_ensuredLabAgents.TryGetValue(agentName, out var cached) && cached.Signature == signature)
+        {
+            return cached.Version;
+        }
+
+        var admin = CreateFoundryProjectClient().AgentAdministrationClient;
+
+        // Verificar si el agente ya existe en Foundry Agent Service con la misma configuración
+        try
+        {
+            ProjectsAgentRecord existingRecord = admin.GetAgent(agentName);
+            ProjectsAgentVersion latest = existingRecord.GetLatestVersion();
+            if (latest.Definition is DeclarativeAgentDefinition existingDef &&
+                string.Equals(existingDef.Model, DeploymentName, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(existingDef.Instructions?.Trim(), instructions.Trim(), StringComparison.Ordinal) &&
+                existingDef.Tools.Count == responseTools.Count)
+            {
+                var existingToolNames = existingDef.Tools
+                    .OfType<FunctionTool>()
+                    .Select(t => t.FunctionName)
+                    .OrderBy(n => n, StringComparer.Ordinal)
+                    .ToList();
+                var requestedFuncNames = tools?
+                    .OfType<AIFunctionDeclaration>()
+                    .Select(t => t.Name)
+                    .OrderBy(n => n, StringComparer.Ordinal)
+                    .ToList() ?? [];
+
+                if (existingToolNames.SequenceEqual(requestedFuncNames, StringComparer.Ordinal))
+                {
+                    _ensuredLabAgents[agentName] = (signature, latest);
+                    return latest;
+                }
+            }
+        }
+        catch (ClientResultException ex) when (ex.Status == 404)
+        {
+            // El agente aún no existe en el proyecto de Foundry; se creará a continuación.
+        }
+
+        var definition = new DeclarativeAgentDefinition(model: DeploymentName)
+        {
+            Instructions = instructions,
+            ReasoningOptions = new ResponseReasoningOptions
+            {
+                ReasoningEffortLevel = ReasoningEffort,
+                ReasoningSummaryVerbosity = ReasoningSummary
+            }
+        };
+
+        foreach (var rt in responseTools)
+        {
+            definition.Tools.Add(rt);
+        }
+
+        var creationOptions = new ProjectsAgentVersionCreationOptions(definition);
+        if (!string.IsNullOrWhiteSpace(description))
+        {
+            creationOptions.Description = description;
+        }
+
+        ProjectsAgentVersion createdVersion = admin.CreateAgentVersion(agentName: agentName, options: creationOptions);
+        _ensuredLabAgents[agentName] = (signature, createdVersion);
+        return createdVersion;
+    }
+
+    /// <summary>
+    /// Paso 2 (Consumo gobernado sin recrear):
+    /// Consulta un agente que YA existe en Microsoft Foundry Agent Service (<c>admin.GetAgent(agentName)</c>)
+    /// y devuelve su registro <see cref="ProjectsAgentRecord"/> sin crear una nueva versión.
+    /// </summary>
+    public static ProjectsAgentRecord GetExistingFoundryAgentRecord(string agentName)
+    {
+        var admin = CreateFoundryProjectClient().AgentAdministrationClient;
+        return admin.GetAgent(agentName);
+    }
+
+    /// <summary>
+    /// Paso 2 (Consumo gobernado sin recrear):
+    /// Manda a llamar un agente YA registrado en Microsoft Foundry Agent Service por su nombre,
+    /// recuperándolo con <c>GetAgent(agentName)</c> y envolviéndolo como <see cref="FoundryAgent"/>
+    /// SIN volverlo a crear.
+    /// </summary>
+    public static FoundryAgent GetExistingFoundryAgent(
+        string agentName,
+        IList<AITool>? localTools = null)
+    {
+        AIProjectClient projectClient = CreateFoundryProjectClient();
+        ProjectsAgentRecord agentRecord = projectClient.AgentAdministrationClient.GetAgent(agentName);
+        ProjectsAgentVersion latestVersion = agentRecord.GetLatestVersion();
+
+        // Si localTools incluye declaraciones puras (ej. handoff_to_1 interceptadas por HandoffWorkflowBuilder),
+        // vinculamos por AgentReference(name, version) del registro recuperado para no exigir delegado local en handoff_to_N.
+        bool hasDeclarationOnlyTool = localTools?.Any(t => t is AIFunctionDeclaration and not AIFunction) == true;
+        if (hasDeclarationOnlyTool)
+        {
+            return projectClient.AsAIAgent(
+                new AgentReference(agentRecord.Name, latestVersion.Version),
+                tools: localTools,
+                clientFactory: inner => new FoundryOrchestrationSanitizingChatClient(inner));
+        }
+
+        return projectClient.AsAIAgent(
+            agentRecord,
+            tools: localTools,
+            clientFactory: inner => new FoundryOrchestrationSanitizingChatClient(inner));
     }
 
     /// <summary>

@@ -1,6 +1,8 @@
 using System.Text;
 using AgentFrameworkTests.Helpers;
+using Azure.AI.Projects.Agents;
 using Microsoft.Agents.AI;
+using Microsoft.Agents.AI.Foundry;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 using Xunit;
@@ -9,17 +11,27 @@ using Xunit.Abstractions;
 namespace AgentFrameworkTests.Tests;
 
 /// <summary>
-/// Módulo 12: Orchestration — Group Chat.
-/// Demuestra conversaciones grupales donde un coordinador (GroupChatManager)
-/// decide qué agente habla en cada turno:
+/// Módulo 12: Orchestration — Group Chat (con Agentes Gobernados en Microsoft Foundry Agent Service).
+/// Demuestra conversaciones grupales donde los agentes participantes y el moderador primero
+/// se crean/aseguran en Microsoft Foundry Agent Service dentro del mismo laboratorio y después
+/// se mandan a llamar (GetExistingFoundryAgent) sin volverlos a crear:
 /// 1. Round-robin selector (RoundRobinGroupChatManager)
 /// 2. Selector custom basado en contenido (ContentBasedGroupChatManager)
-/// 3. Orquestador basado en agente LLM (AgentOrchestratorGroupChatManager)
+/// 3. Orquestador basado en agente LLM (LLMOrchestratorGroupChatManager)
 /// 4. Junta de equipo de desarrollo con moderador TechLead IA
 /// </summary>
 public class _12_OrchestrationGroupChat
 {
     private readonly ITestOutputHelper _output;
+
+    private const string ResearcherAgentName = "Researcher";
+    private const string WriterAgentName = "Writer";
+    private const string OrchestratorAgentName = "Orchestrator";
+    private const string ArquitectoAgentName = "Arquitecto";
+    private const string DesarrolladorAgentName = "Desarrollador";
+    private const string DbaAgentName = "DBA";
+    private const string PmAgentName = "ProjectManager";
+    private const string TechLeadAgentName = "TechLead";
 
     public _12_OrchestrationGroupChat(ITestOutputHelper output)
     {
@@ -138,17 +150,27 @@ public class _12_OrchestrationGroupChat
         }
     }
 
-    private static (AIAgent Researcher, AIAgent Writer) CreateResearcherAndWriter()
+    /// <summary>
+    /// Paso 1 y 2 del laboratorio: Asegura una sola vez Researcher y Writer en Microsoft Foundry Agent Service
+    /// y luego los manda a llamar (GetExistingFoundryAgent) sin volverlos a crear.
+    /// </summary>
+    private static (FoundryAgent Researcher, FoundryAgent Writer) GetExistingResearcherAndWriter()
     {
-        AIAgent researcher = TestConfiguration.CreateAgent(
-            name: "Researcher",
+        var rVer = TestConfiguration.EnsureFoundryAgent(
+            agentName: ResearcherAgentName,
             description: "Recopila información relevante de fondo.",
             instructions: "Recopila datos concisos que ayuden a responder la pregunta en 2-3 oraciones. Sé breve y factual. Responde siempre en español.");
 
-        AIAgent writer = TestConfiguration.CreateAgent(
-            name: "Writer",
+        var wVer = TestConfiguration.EnsureFoundryAgent(
+            agentName: WriterAgentName,
             description: "Sintetiza respuestas pulidas usando la información recopilada.",
             instructions: "Compón respuestas claras y estructuradas en 2-3 oraciones usando las notas proporcionadas. Responde siempre en español.");
+
+        Assert.Equal(rVer.Version, TestConfiguration.GetExistingFoundryAgentRecord(ResearcherAgentName).GetLatestVersion().Version);
+        Assert.Equal(wVer.Version, TestConfiguration.GetExistingFoundryAgentRecord(WriterAgentName).GetLatestVersion().Version);
+
+        FoundryAgent researcher = TestConfiguration.GetExistingFoundryAgent(ResearcherAgentName);
+        FoundryAgent writer = TestConfiguration.GetExistingFoundryAgent(WriterAgentName);
 
         return (researcher, writer);
     }
@@ -193,12 +215,12 @@ public class _12_OrchestrationGroupChat
     }
 
     /// <summary>
-    /// 1️⃣ y 2️⃣ Group Chat con selector Round-Robin (Researcher ↔ Writer).
+    /// 1️⃣ y 2️⃣ Group Chat con selector Round-Robin (Researcher ↔ Writer gobernados en Foundry Agent Service).
     /// </summary>
     [Fact]
     public async Task Should_Run_GroupChat_With_RoundRobin_Selector()
     {
-        var (researcher, writer) = CreateResearcherAndWriter();
+        var (researcher, writer) = GetExistingResearcherAndWriter();
 
         Workflow workflow = AgentWorkflowBuilder
             .CreateGroupChatBuilderWith(participants =>
@@ -222,12 +244,12 @@ public class _12_OrchestrationGroupChat
 
     /// <summary>
     /// 3️⃣ Group Chat con selector custom basado en contenido (ContentBasedGroupChatManager).
-    /// Researcher habla primero y Writer sintetiza después.
+    /// Researcher habla primero y Writer sintetiza después (recuperados de Foundry Agent Service sin recrear).
     /// </summary>
     [Fact]
     public async Task Should_Run_GroupChat_With_Content_Based_Selector()
     {
-        var (researcher, writer) = CreateResearcherAndWriter();
+        var (researcher, writer) = GetExistingResearcherAndWriter();
 
         Workflow workflow = AgentWorkflowBuilder
             .CreateGroupChatBuilderWith(participants =>
@@ -252,22 +274,25 @@ public class _12_OrchestrationGroupChat
     }
 
     /// <summary>
-    /// 4️⃣ Group Chat con orquestador basado en agente LLM (Orchestrator).
+    /// 4️⃣ Group Chat con orquestador basado en agente LLM (Orchestrator gobernado en Foundry Agent Service).
     /// Un agente coordinador selecciona dinámicamente quién habla en cada turno.
     /// </summary>
     [Fact]
     public async Task Should_Run_GroupChat_With_LLM_Orchestrator_Agent()
     {
-        var (researcher, writer) = CreateResearcherAndWriter();
+        var (researcher, writer) = GetExistingResearcherAndWriter();
 
-        AIAgent orchestratorAgent = TestConfiguration.CreateAgent(
-            name: "Orchestrator",
+        var orchVer = TestConfiguration.EnsureFoundryAgent(
+            agentName: OrchestratorAgentName,
             description: "Coordina la colaboración multi-agente seleccionando quién habla",
             instructions:
                 "Coordinas una conversación de equipo entre Researcher y Writer.\n" +
                 "- Empieza con Researcher para recopilar información\n" +
                 "- Luego Writer sintetiza la respuesta\n" +
                 "- Alterna entre ellos — nunca selecciones al mismo agente dos veces seguidas.");
+
+        Assert.Equal(orchVer.Version, TestConfiguration.GetExistingFoundryAgentRecord(OrchestratorAgentName).GetLatestVersion().Version);
+        AIAgent orchestratorAgent = TestConfiguration.GetExistingFoundryAgent(OrchestratorAgentName);
 
         Workflow workflow = AgentWorkflowBuilder
             .CreateGroupChatBuilderWith(participants =>
@@ -292,14 +317,16 @@ public class _12_OrchestrationGroupChat
     }
 
     /// <summary>
-    /// 5️⃣ Junta de equipo de desarrollo — Group Chat con moderador TechLead IA.
-    /// Cuatro especialistas (Arquitecto, Desarrollador, DBA, ProjectManager) discuten un requerimiento técnico.
+    /// 5️⃣ Junta de equipo de desarrollo — Group Chat con moderador TechLead IA en Foundry Agent Service.
+    /// Cuatro especialistas (Arquitecto, Desarrollador, DBA, ProjectManager) se crean/aseguran en el laboratorio
+    /// y luego se mandan a llamar desde Foundry sin volverlos a crear.
     /// </summary>
     [Fact]
     public async Task Should_Run_Development_Team_Meeting_With_AI_TechLead_Moderator()
     {
-        AIAgent arquitecto = TestConfiguration.CreateAgent(
-            name: "Arquitecto",
+        // Paso 1: Asegurar los 5 agentes de la junta en Microsoft Foundry Agent Service
+        var arqVer = TestConfiguration.EnsureFoundryAgent(
+            agentName: ArquitectoAgentName,
             description: "Arquitecto de software que diseña la solución a alto nivel, define patrones y toma decisiones técnicas.",
             instructions:
                 "Eres un Arquitecto de Software / Solutions Architect con experiencia en sistemas empresariales.\n" +
@@ -308,8 +335,8 @@ public class _12_OrchestrationGroupChat
                 "Responde DIRECTAMENTE a lo que dijeron los otros en español en máximo 3-4 oraciones.\n" +
                 "Emojis: 🏗️ arquitectura, ⚡ rendimiento, 🔐 seguridad, ⚖️ trade-off.");
 
-        AIAgent desarrollador = TestConfiguration.CreateAgent(
-            name: "Desarrollador",
+        var devVer = TestConfiguration.EnsureFoundryAgent(
+            agentName: DesarrolladorAgentName,
             description: "Desarrollador senior que propone soluciones de código, evalúa implementaciones y sugiere mejores prácticas.",
             instructions:
                 "Eres un Desarrollador Full-Stack Senior con 10+ años de experiencia.\n" +
@@ -318,8 +345,8 @@ public class _12_OrchestrationGroupChat
                 "Responde DIRECTAMENTE a lo que dijeron los otros en español en máximo 3-4 oraciones.\n" +
                 "Emojis: ✅ viable, ⚠️ riesgo, 🔴 blocker, 💡 idea.");
 
-        AIAgent dba = TestConfiguration.CreateAgent(
-            name: "DBA",
+        var dbaVer = TestConfiguration.EnsureFoundryAgent(
+            agentName: DbaAgentName,
             description: "DBA que diseña modelos de datos, optimiza queries y define estrategias de persistencia.",
             instructions:
                 "Eres un DBA / Data Engineer senior con experiencia en SQL Server, Azure SQL, PostgreSQL y NoSQL.\n" +
@@ -328,8 +355,8 @@ public class _12_OrchestrationGroupChat
                 "Responde DIRECTAMENTE a lo que dijeron los otros en español en máximo 3-4 oraciones.\n" +
                 "Emojis: 🗄️ estructura, ⚡ performance, 📊 volumen.");
 
-        AIAgent pm = TestConfiguration.CreateAgent(
-            name: "ProjectManager",
+        var pmVer = TestConfiguration.EnsureFoundryAgent(
+            agentName: PmAgentName,
             description: "Project Manager que coordina alcance, tiempos, riesgos y prioridades del equipo.",
             instructions:
                 "Eres un Project Manager / Scrum Master con certificación PMP.\n" +
@@ -338,8 +365,8 @@ public class _12_OrchestrationGroupChat
                 "Responde DIRECTAMENTE a lo que dijeron los otros en español en máximo 3-4 oraciones.\n" +
                 "Emojis: ⏱️ timeline, 🎯 prioridad, ⚠️ riesgo, ✅ próximos pasos.");
 
-        AIAgent techLead = TestConfiguration.CreateAgent(
-            name: "TechLead",
+        var tlVer = TestConfiguration.EnsureFoundryAgent(
+            agentName: TechLeadAgentName,
             description: "Tech Lead que modera la junta técnica y asegura que el equipo llegue a una solución",
             instructions:
                 "Eres el Tech Lead moderando una junta técnica entre Arquitecto, Desarrollador, DBA y ProjectManager.\n" +
@@ -349,6 +376,19 @@ public class _12_OrchestrationGroupChat
                 "- DBA para el modelo de datos y performance\n" +
                 "- ProjectManager para alcance, tiempos y plan de cierre\n" +
                 "- Nunca elijas al mismo agente dos veces seguidas.");
+
+        // Paso 2: Mandar a llamar a los 5 agentes desde Foundry Agent Service sin volverlos a crear
+        Assert.Equal(arqVer.Version, TestConfiguration.GetExistingFoundryAgentRecord(ArquitectoAgentName).GetLatestVersion().Version);
+        Assert.Equal(devVer.Version, TestConfiguration.GetExistingFoundryAgentRecord(DesarrolladorAgentName).GetLatestVersion().Version);
+        Assert.Equal(dbaVer.Version, TestConfiguration.GetExistingFoundryAgentRecord(DbaAgentName).GetLatestVersion().Version);
+        Assert.Equal(pmVer.Version, TestConfiguration.GetExistingFoundryAgentRecord(PmAgentName).GetLatestVersion().Version);
+        Assert.Equal(tlVer.Version, TestConfiguration.GetExistingFoundryAgentRecord(TechLeadAgentName).GetLatestVersion().Version);
+
+        AIAgent arquitecto = TestConfiguration.GetExistingFoundryAgent(ArquitectoAgentName);
+        AIAgent desarrollador = TestConfiguration.GetExistingFoundryAgent(DesarrolladorAgentName);
+        AIAgent dba = TestConfiguration.GetExistingFoundryAgent(DbaAgentName);
+        AIAgent pm = TestConfiguration.GetExistingFoundryAgent(PmAgentName);
+        AIAgent techLead = TestConfiguration.GetExistingFoundryAgent(TechLeadAgentName);
 
         Workflow junta = AgentWorkflowBuilder
             .CreateGroupChatBuilderWith(participants =>
