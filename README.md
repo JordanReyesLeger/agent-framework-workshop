@@ -478,13 +478,12 @@ ProjectsAgentVersion createdVersion = TestConfiguration.EnsureFoundryAgent(
     description: "Arquitecto de soluciones de IA gobernado en Microsoft Foundry Agent Service",
     instructions: "Recomienda buenas prácticas de gobernanza y seguridad RBAC en español en 2 oraciones.");
 
-// 2️⃣ Mandar a llamar al agente YA existente en Foundry SIN volverlo a crear
+// 2️⃣ Mandar a llamar al agente YA existente en Foundry SIN volverlo a crear y usando su sesión por defecto
 ProjectsAgentRecord fetchedRecord = TestConfiguration.GetExistingFoundryAgentRecord("foundry-arquitecto-ia");
 Assert.Equal(createdVersion.Version, fetchedRecord.GetLatestVersion().Version); // ¡Misma versión!
 
 FoundryAgent agente = TestConfiguration.GetExistingFoundryAgent("foundry-arquitecto-ia");
-AgentSession session = await agente.CreateSessionAsync();
-AgentResponse response = await agente.RunAsync("¿Qué ventaja tiene versionar un agente en Foundry?", session);
+AgentResponse response = await agente.RunAsync("¿Qué ventaja tiene versionar un agente en Foundry?");
 ```
 
 ```python

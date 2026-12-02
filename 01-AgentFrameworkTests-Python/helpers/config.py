@@ -342,7 +342,7 @@ async def get_existing_foundry_agent(
     Devuelve un agente conectado al `FoundryAgent` existente en el servicio, compatible con llamadas
     directas y con todas las orquestaciones (`SequentialBuilder`, `ConcurrentBuilder`, `HandoffBuilder`, `GroupChatBuilder`).
     """
-    from agent_framework import Agent
+    from agent_framework import Agent, AgentSession
     from agent_framework.foundry import FoundryAgent
     from agent_framework_foundry._agent import _FoundryAgentChatClient
     from azure.identity.aio import DefaultAzureCredential
@@ -360,12 +360,20 @@ async def get_existing_foundry_agent(
             return run_options
 
     class GovernedFoundryAgent(Agent):
-        def run(self, messages=None, *, stream: bool = False, **kwargs):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            # Sesión por defecto gestionada automáticamente en el servidor de Foundry (service_session_id)
+            self._default_session = AgentSession()
+
+        def run(self, messages=None, *, stream: bool = False, session: AgentSession | None = None, **kwargs):
+            # Si el usuario invoca agent.run("...") con un prompt directo y no pasa session explícita,
+            # usamos automáticamente la sesión por defecto gestionada por Foundry sin que tenga que preocuparse por ella.
+            effective_session = session if session is not None else (self._default_session if isinstance(messages, str) else None)
             if stream:
-                return super().run(messages, stream=True, **kwargs)
+                return super().run(messages, stream=True, session=effective_session, **kwargs)
 
             async def _run_in_current_task():
-                return await super(GovernedFoundryAgent, self).run(messages, stream=False, **kwargs)
+                return await super(GovernedFoundryAgent, self).run(messages, stream=False, session=effective_session, **kwargs)
 
             return _run_in_current_task()
 

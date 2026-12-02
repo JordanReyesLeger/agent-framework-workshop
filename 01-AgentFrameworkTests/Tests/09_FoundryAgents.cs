@@ -82,7 +82,7 @@ public class _09_FoundryAgents
 
     /// <summary>
     /// 1️⃣ Inferencia directa con AIProjectClient.AsAIAgent(model, ...).
-    /// Las instrucciones viven en el código local, pero la inferencia corre contra el proyecto de Foundry.
+    /// Llamada directa con RunAsync(prompt) sin necesidad de crear ni pasar un AgentSession manual.
     /// </summary>
     [Fact]
     public async Task Should_Run_Direct_Inference_With_Foundry_Client()
@@ -97,8 +97,8 @@ public class _09_FoundryAgents
             name: "AgenteFoundry",
             instructions: "Eres un asistente experto en Azure. Responde siempre en español y de forma concisa (máximo 2 oraciones).");
 
-        AgentSession session = await agent.CreateSessionAsync();
-        AgentResponse response = await agent.RunAsync("¿Qué es Microsoft Foundry y para qué sirve?", session);
+        // No necesitamos crear una sesión manual: RunAsync usa la sesión por defecto automáticamente
+        AgentResponse response = await agent.RunAsync("¿Qué es Microsoft Foundry y para qué sirve?");
 
         Assert.NotNull(response);
         Assert.False(string.IsNullOrWhiteSpace(response.Text));
@@ -107,7 +107,8 @@ public class _09_FoundryAgents
     }
 
     /// <summary>
-    /// 1.1️⃣ Agente de Foundry con herramientas integradas del servicio (Code Interpreter + Web Search).
+    /// 1.1️⃣ Agente de Foundry con herramientas integradas del servicio (Code Interpreter + Web Search)
+    /// usando la sesión por defecto (sin CreateSessionAsync manual).
     /// </summary>
     [Fact]
     public async Task Should_Use_Foundry_BuiltIn_Tools()
@@ -127,8 +128,7 @@ public class _09_FoundryAgents
                 "para responder cálculos de fechas cuando sea necesario. Responde en español en una oración.",
             tools: [codeInterpreterTool, webSearchTool]);
 
-        AgentSession session = await agentConTools.CreateSessionAsync();
-        AgentResponse response = await agentConTools.RunAsync("¿Cuántos días tiene un año bisiesto como 2028?", session);
+        AgentResponse response = await agentConTools.RunAsync("¿Cuántos días tiene un año bisiesto como 2028?");
 
         Assert.NotNull(response);
         Assert.False(string.IsNullOrWhiteSpace(response.Text));
@@ -137,7 +137,8 @@ public class _09_FoundryAgents
     }
 
     /// <summary>
-    /// 1.2️⃣ Agente de Foundry combinado con tools locales (funciones C# en este proceso).
+    /// 1.2️⃣ Agente de Foundry combinado con tools locales (funciones C# en este proceso)
+    /// usando la sesión por defecto.
     /// </summary>
     [Fact]
     public async Task Should_Use_Foundry_Agent_With_Local_Function_Tools()
@@ -151,8 +152,7 @@ public class _09_FoundryAgents
             instructions: "Eres un asistente que ayuda con información del clima. Usa la herramienta ObtenerClima y responde en español.",
             tools: [climaTool]);
 
-        AgentSession session = await agentMixto.CreateSessionAsync();
-        AgentResponse response = await agentMixto.RunAsync("¿Cómo está el clima en Madrid?", session);
+        AgentResponse response = await agentMixto.RunAsync("¿Cómo está el clima en Madrid?");
 
         Assert.NotNull(response);
         Assert.False(string.IsNullOrWhiteSpace(response.Text));
@@ -163,7 +163,7 @@ public class _09_FoundryAgents
     /// <summary>
     /// 2️⃣ Ejemplo sencillo 1 (Gobernanza en Agent Service):
     /// Crear el agente en el mismo laboratorio en Foundry Agent Service y después mandarlo a llamar
-    /// por nombre SIN volverlo a crear, comprobando que el ID y la versión recuperados desde Foundry coinciden.
+    /// por nombre SIN volverlo a crear y SIN preocuparnos por instanciar una sesión manual.
     /// </summary>
     [Fact]
     public async Task Should_Create_And_Run_Versioned_Foundry_Agent()
@@ -183,10 +183,9 @@ public class _09_FoundryAgents
 
         _output.WriteLine($"📥 [Paso 2 · Recuperado sin recrear]: '{foundryAgent.Name}' v{fetchedVersion.Version}");
 
-        AgentSession session = await foundryAgent.CreateSessionAsync();
+        // Llamada directa usando la sesión por defecto de FoundryAgent (sin CreateSessionAsync manual)
         AgentResponse response = await foundryAgent.RunAsync(
-            "¿Por qué Microsoft Foundry Agent Service es clave para la gobernanza de IA empresarial?",
-            session);
+            "¿Por qué Microsoft Foundry Agent Service es clave para la gobernanza de IA empresarial?");
 
         Assert.NotNull(response);
         Assert.False(string.IsNullOrWhiteSpace(response.Text));
@@ -195,9 +194,9 @@ public class _09_FoundryAgents
     }
 
     /// <summary>
-    /// 2.1️⃣ Ejemplo sencillo 2 (Llamar a un segundo agente especialista en Foundry sin recrearlo):
+    /// 2.1️⃣ Ejemplo sencillo 2 (Llamar a un segundo agente especialista en Foundry sin recrearlo ni crear sesiones manuales):
     /// Registra un agente especialista (foundry-arquitecto-ia) en el laboratorio y luego lo manda a llamar
-    /// dos veces seguidas recuperándolo desde Foundry Agent Service sin crear versiones nuevas.
+    /// dos veces seguidas recuperándolo desde Foundry Agent Service sin crear versiones nuevas ni sesiones manuales.
     /// </summary>
     [Fact]
     public async Task Should_Call_Second_Specialist_Agent_In_Foundry_Without_Recreating()
@@ -206,18 +205,16 @@ public class _09_FoundryAgents
         ProjectsAgentVersion createdVersion = EnsureLabArchitectAgentCreatedInFoundry();
         _output.WriteLine($"🏛️ [Paso 1 · Especialista en Foundry]: '{createdVersion.Name}' v{createdVersion.Version}");
 
-        // Paso 2: Primera llamada recuperándolo de Foundry sin volverlo a crear
+        // Paso 2: Primera llamada recuperándolo de Foundry sin volverlo a crear (usando su sesión por defecto)
         FoundryAgent call1Agent = TestConfiguration.GetExistingFoundryAgent(ArquitectoFoundryAgentName);
-        AgentSession session1 = await call1Agent.CreateSessionAsync();
-        AgentResponse resp1 = await call1Agent.RunAsync("¿Qué ventaja tiene versionar un agente en Foundry?", session1);
+        AgentResponse resp1 = await call1Agent.RunAsync("¿Qué ventaja tiene versionar un agente en Foundry?");
 
         // Paso 3: Segunda llamada independiente recuperándolo de nuevo desde Foundry sin volverlo a crear
         FoundryAgent call2Agent = TestConfiguration.GetExistingFoundryAgent(ArquitectoFoundryAgentName);
         ProjectsAgentRecord recordAfter = TestConfiguration.GetExistingFoundryAgentRecord(ArquitectoFoundryAgentName);
         Assert.Equal(createdVersion.Version, recordAfter.GetLatestVersion().Version);
 
-        AgentSession session2 = await call2Agent.CreateSessionAsync();
-        AgentResponse resp2 = await call2Agent.RunAsync("¿Qué rol RBAC necesita un desarrollador para usar Foundry Agent Service?", session2);
+        AgentResponse resp2 = await call2Agent.RunAsync("¿Qué rol RBAC necesita un desarrollador para usar Foundry Agent Service?");
 
         Assert.False(string.IsNullOrWhiteSpace(resp1.Text));
         Assert.False(string.IsNullOrWhiteSpace(resp2.Text));
@@ -227,8 +224,8 @@ public class _09_FoundryAgents
     }
 
     /// <summary>
-    /// 2.2️⃣ Conversación multi-turno con sesiones sobre el agente gobernado en Foundry
-    /// (recuperado con GetExistingFoundryAgent sin volverlo a crear).
+    /// 2.2️⃣ Conversación multi-turno usando la sesión por defecto que trae el agente de Foundry
+    /// (sin llamar a CreateSessionAsync ni pasar ningún objeto AgentSession).
     /// </summary>
     [Fact]
     public async Task Should_Maintain_Multi_Turn_Session_With_Foundry_Agent()
@@ -240,31 +237,35 @@ public class _09_FoundryAgents
         ProjectsAgentRecord recordAfter = TestConfiguration.GetExistingFoundryAgentRecord(TestConfiguration.FoundryAgentName);
         Assert.Equal(createdVersion.Version, recordAfter.GetLatestVersion().Version);
 
-        AgentSession session = await foundryAgent.CreateSessionAsync();
-
+        // ¡Sin CreateSessionAsync()! Llamamos directamente a foundryAgent.RunAsync(pregunta)
+        // y la sesión por defecto en el servidor de Foundry mantiene todo el contexto entre turnos.
         string[] preguntas =
         [
-            "¿Qué es un Prompt Agent gobernado en Foundry Agent Service?",
+            "Hola, nuestro proyecto interno se llama 'Fenix-2026'. ¿Qué es un Prompt Agent gobernado en Foundry Agent Service?",
             "¿Y cuál es la diferencia con un Hosted Agent?",
-            "Dame un ejemplo práctico de cuándo usar cada uno en una empresa."
+            "Recuérdame cómo se llama nuestro proyecto interno que te dije en el primer mensaje y dame un consejo final."
         ];
+
+        string ultimaRespuesta = string.Empty;
 
         foreach (string pregunta in preguntas)
         {
             _output.WriteLine($"👤 Usuario: {pregunta}");
-            AgentResponse response = await foundryAgent.RunAsync(pregunta, session);
+            AgentResponse response = await foundryAgent.RunAsync(pregunta);
             Assert.False(string.IsNullOrWhiteSpace(response.Text));
+            ultimaRespuesta = response.Text!;
 
-            string preview = response.Text!.Length > 200 ? response.Text[..200] + "..." : response.Text;
+            string preview = ultimaRespuesta.Length > 200 ? ultimaRespuesta[..200] + "..." : ultimaRespuesta;
             _output.WriteLine($"🤖 [{foundryAgent.Name}]: {preview}\n");
         }
 
-        _output.WriteLine("✅ Conversación multi-turno con FoundryAgent existente completada.");
+        Assert.Contains("Fenix", ultimaRespuesta.Replace("é", "e"), StringComparison.OrdinalIgnoreCase);
+        _output.WriteLine("✅ Conversación multi-turno completada usando la sesión por defecto de Foundry (sin instanciar AgentSession).");
     }
 
     /// <summary>
-    /// 3️⃣ Comparación lado a lado: Inferencia directa (instrucciones en código) vs FoundryAgent
-    /// gobernado en Foundry Agent Service (mandado a llamar sin recrearlo).
+    /// 3️⃣ Comparación lado a lado: Inferencia directa vs FoundryAgent gobernado en Foundry Agent Service
+    /// (ambos invocados directamente sin administrar sesiones manuales).
     /// </summary>
     [Fact]
     public async Task Should_Compare_Direct_Foundry_Client_And_Managed_Foundry_Agent()
@@ -273,21 +274,19 @@ public class _09_FoundryAgents
         ProjectsAgentVersion createdVersion = EnsureLabMainAgentCreatedInFoundry();
         const string pregunta = "Explica en una oración qué aporta la gobernanza de agentes en Microsoft Foundry.";
 
-        // Patrón 1: Inferencia directa (instrucciones en código)
+        // Patrón 1: Inferencia directa (instrucciones en código, sin sesión manual)
         AIAgent agenteLocal = projectClient.AsAIAgent(
             model: TestConfiguration.DeploymentName,
             name: "AgenteLocal",
             instructions: "Eres un profesor universitario. Responde de forma académica y en español en una oración.");
 
-        AgentSession s1 = await agenteLocal.CreateSessionAsync();
-        AgentResponse r1 = await agenteLocal.RunAsync(pregunta, s1);
+        AgentResponse r1 = await agenteLocal.RunAsync(pregunta);
 
-        // Patrón 2: Agente gobernado en Foundry Agent Service (recuperado sin volver a crearlo)
+        // Patrón 2: Agente gobernado en Foundry Agent Service (recuperado sin recrear y sin sesión manual)
         FoundryAgent foundryAgent = TestConfiguration.GetExistingFoundryAgent(TestConfiguration.FoundryAgentName);
         Assert.Equal(createdVersion.Version, TestConfiguration.GetExistingFoundryAgentRecord(TestConfiguration.FoundryAgentName).GetLatestVersion().Version);
 
-        AgentSession s2 = await foundryAgent.CreateSessionAsync();
-        AgentResponse r2 = await foundryAgent.RunAsync(pregunta, s2);
+        AgentResponse r2 = await foundryAgent.RunAsync(pregunta);
 
         Assert.False(string.IsNullOrWhiteSpace(r1.Text));
         Assert.False(string.IsNullOrWhiteSpace(r2.Text));

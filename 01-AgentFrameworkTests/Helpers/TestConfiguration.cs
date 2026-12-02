@@ -92,37 +92,64 @@ public sealed class ReasoningChatClient : DelegatingChatClient
 }
 
 /// <summary>
-/// Limpia metadatos internos (<c>RawRepresentation</c> e ítems <c>rs_...</c> de razonamiento)
-/// de mensajes previos de otros agentes cuando varios <see cref="FoundryAgent"/> participan
-/// en una misma orquestación multi-agente (Sequential, Concurrent, Handoff o GroupChat).
+/// Envuelve el <see cref="IChatClient"/> interno de un <see cref="FoundryAgent"/> para:
+/// 1. Mantener automáticamente la sesión por defecto en el servidor de Foundry (<c>ConversationId</c> / <c>previous_response_id</c>)
+///    cuando se invoca <c>agent.RunAsync("...")</c> sin pasar un <see cref="AgentSession"/> manual.
+/// 2. Limpiar metadatos internos (<c>RawRepresentation</c> e ítems <c>rs_...</c> de razonamiento)
+///    de mensajes previos de otros agentes cuando varios <see cref="FoundryAgent"/> participan
+///    en una misma orquestación multi-agente (Sequential, Concurrent, Handoff o GroupChat).
 /// </summary>
 internal sealed class FoundryOrchestrationSanitizingChatClient(IChatClient innerClient)
     : DelegatingChatClient(innerClient)
 {
-    private static IEnumerable<Microsoft.Extensions.AI.ChatMessage> SanitizeMessages(
+    private string? _defaultConversationId;
+
+    private static List<Microsoft.Extensions.AI.ChatMessage> SanitizeMessages(
         IEnumerable<Microsoft.Extensions.AI.ChatMessage> messages)
     {
+        var list = new List<Microsoft.Extensions.AI.ChatMessage>();
         foreach (var msg in messages)
         {
             if (msg.Role == ChatRole.Assistant && !msg.Contents.OfType<FunctionCallContent>().Any())
             {
-                yield return new Microsoft.Extensions.AI.ChatMessage(ChatRole.Assistant, msg.Text ?? string.Empty)
+                list.Add(new Microsoft.Extensions.AI.ChatMessage(ChatRole.Assistant, msg.Text ?? string.Empty)
                 {
                     AuthorName = msg.AuthorName
-                };
+                });
             }
             else
             {
-                yield return msg;
+                list.Add(msg);
             }
         }
+        return list;
     }
 
-    public override Task<ChatResponse> GetResponseAsync(
+    public override async Task<ChatResponse> GetResponseAsync(
         IEnumerable<Microsoft.Extensions.AI.ChatMessage> messages,
         ChatOptions? options = null,
         CancellationToken cancellationToken = default)
-        => base.GetResponseAsync(SanitizeMessages(messages), options, cancellationToken);
+    {
+        var sanitized = SanitizeMessages(messages);
+
+        // Si es una llamada directa de un solo turno de usuario sin sesión explícita,
+        // encadenamos automáticamente el ConversationId (previous_response_id) en el servidor de Foundry.
+        bool isDirectSingleUserCall = sanitized.Count == 1 && sanitized[0].Role == ChatRole.User;
+        if (isDirectSingleUserCall && string.IsNullOrEmpty(options?.ConversationId) && !string.IsNullOrEmpty(_defaultConversationId))
+        {
+            options = options?.Clone() ?? new ChatOptions();
+            options.ConversationId = _defaultConversationId;
+        }
+
+        ChatResponse response = await base.GetResponseAsync(sanitized, options, cancellationToken);
+
+        if (isDirectSingleUserCall && !string.IsNullOrEmpty(response.ConversationId))
+        {
+            _defaultConversationId = response.ConversationId;
+        }
+
+        return response;
+    }
 
     public override IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
         IEnumerable<Microsoft.Extensions.AI.ChatMessage> messages,
