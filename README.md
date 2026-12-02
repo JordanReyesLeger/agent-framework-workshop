@@ -229,21 +229,27 @@ az role assignment create --assignee $USER_OBJECT_ID --role "Azure AI Developer"
 
 ---
 
-### 3 · Configura `appsettings.Development.json` (Cero Secretos)
+### 3 · Configura `appsettings.Development.json` (Con `ApiKey` o con `az login`)
 
-1. Crea una copia de `01-AgentFrameworkTests/appsettings.json` llamada **`01-AgentFrameworkTests/appsettings.Development.json`** (este archivo está en `.gitignore` para que nunca subas tus endpoints por accidente):
+1. Crea una copia de `01-AgentFrameworkTests/appsettings.json` llamada **`01-AgentFrameworkTests/appsettings.Development.json`** (este archivo está en `.gitignore` para que nunca subas tus endpoints o llaves por accidente):
 
 ```powershell
 Copy-Item 01-AgentFrameworkTests\appsettings.json 01-AgentFrameworkTests\appsettings.Development.json
 ```
 
-2. Edita `01-AgentFrameworkTests/appsettings.Development.json` con la URL de tu recurso y de tu proyecto de Foundry:
+2. El taller soporta **dos modos de autenticación** tanto para los **modelos (Módulos 00 → 08)** como para el **proyecto de Microsoft Foundry y sus agentes gobernados (Módulos 09 → 18)**:
+
+| Modo | Cuándo usarlo | Qué configurar |
+|---|---|---|
+| **🔑 Opción A · Con `ApiKey`** *(Participantes sin acceso a la suscripción)* | Cuando el instructor comparte un recurso/proyecto de Foundry y los participantes **no tienen acceso RBAC ni `az login`** en esa suscripción | Pon la llave en `"ApiKey": "<TU-API-KEY>"` dentro de `appsettings.Development.json` (o en `AZURE_OPENAI_API_KEY` en `.env` para Python) |
+| **☁️ Opción B · Con `az login` (`DefaultAzureCredential`)** *(Instructores / Propietarios)* | Cuando tienes permisos RBAC en la suscripción y deseas crear o actualizar versiones de agentes en el catálogo de Foundry | Deja `"ApiKey": ""` vacío y ejecuta `az login` |
 
 ```json
 {
   "AzureOpenAI": {
     "Endpoint": "https://<tu-recurso>.services.ai.azure.com/",
     "EndpointProject": "https://<tu-recurso>.services.ai.azure.com/api/projects/<tu-proyecto>",
+    "ApiKey": "<OPCIONAL-PON-AQUI-LA-KEY-SI-NO-TIENES-AZ-LOGIN>",
     "DeploymentName": "gpt-5.4",
     "UseResponsesApi": true,
     "ReasoningEffort": "low",
@@ -254,7 +260,8 @@ Copy-Item 01-AgentFrameworkTests\appsettings.json 01-AgentFrameworkTests\appsett
 ```
 
 > [!TIP]
-> **¿Por qué no hay `ApiKey`?** Si `ApiKey` no está definida, `TestConfiguration.cs` utiliza automáticamente `DefaultAzureCredential()`, tomando tu sesión activa de `az login`. Es la práctica recomendada para desarrollo y producción.
+> **¿Cómo funciona `ApiKey` con el proyecto de Microsoft Foundry (`Módulos 09 → 18`)?**
+> Cuando defines `ApiKey` (o `AZURE_OPENAI_API_KEY`), `TestConfiguration.cs` y `helpers/config.py` inyectan automáticamente la llave tanto en el cliente de modelos como en el cliente del proyecto de Foundry (`AIProjectClient` / `FoundryChatClient` / `FoundryAgent`), invocando los agentes gobernados ya publicados en el proyecto (`/api/projects/<proyecto>/openai/v1/responses` con `agent_reference`) sin requerir `az login`.
 
 ---
 

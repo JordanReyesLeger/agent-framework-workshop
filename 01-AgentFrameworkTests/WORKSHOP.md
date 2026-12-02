@@ -6,7 +6,9 @@
 
 - **.NET 9.0 SDK**
 - **Microsoft Foundry / Azure OpenAI** con un deployment con razonamiento (ej. `gpt-5.4`)
-- Autenticación con `az login` (`DefaultAzureCredential`) o API Key opcional
+- Autenticación dual (funciona tanto para los modelos `00→08` como para el proyecto y agentes de Foundry `09→18`):
+  - **Opción A (`ApiKey`)**: ideal para participantes del taller sin acceso RBAC a la suscripción de Azure.
+  - **Opción B (`az login` / `DefaultAzureCredential`)**: deja `ApiKey` vacío si tienes permisos en la suscripción.
 - Configurar `appsettings.json` / `appsettings.Development.json`:
 
 ```json
@@ -14,6 +16,7 @@
   "AzureOpenAI": {
     "Endpoint": "https://demofroundryse.services.ai.azure.com/",
     "EndpointProject": "https://demofroundryse.services.ai.azure.com/api/projects/ProjectSE",
+    "ApiKey": "",
     "DeploymentName": "gpt-5.4",
     "UseResponsesApi": true,
     "ReasoningEffort": "low",

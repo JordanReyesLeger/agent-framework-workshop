@@ -81,8 +81,14 @@ def get_endpoint() -> str:
 
 
 def get_api_key() -> str | None:
-    """API key opcional. Si no está definida usamos AzureCliCredential."""
-    return _get_optional("ApiKey", "AZURE_OPENAI_API_KEY")
+    """API key opcional. Si está definida, tanto los modelos como el proyecto de Foundry
+    usan esta llave sin requerir `az login` ni acceso RBAC a la suscripción.
+    Si no está definida, se usa `DefaultAzureCredential`."""
+    return (
+        _get_optional("ApiKey", "AZURE_OPENAI_API_KEY")
+        or os.getenv("FOUNDRY_API_KEY")
+        or None
+    )
 
 
 def get_deployment_name() -> str:
@@ -162,6 +168,44 @@ def create_chat_client() -> OpenAIChatClient:
 _ENSURED_LAB_AGENTS: dict[str, tuple[str, str]] = {}
 
 
+class _StaticApiKeyCredential:
+    """Credencial compatible con `AIProjectClient` / `FoundryChatClient` / `FoundryAgent`
+    que permite autenticar contra el endpoint del proyecto de Microsoft Foundry usando
+    únicamente una API Key (`AZURE_OPENAI_API_KEY` / `FOUNDRY_API_KEY`), sin requerir `az login`.
+    """
+
+    def __init__(self, api_key: str) -> None:
+        self._api_key = api_key
+
+    async def get_token(self, *scopes: str, **kwargs: Any):
+        from azure.core.credentials import AccessToken
+
+        return AccessToken(self._api_key, 9999999999)
+
+    async def close(self) -> None:
+        pass
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *args: Any) -> None:
+        pass
+
+
+def _get_foundry_credential():
+    api_key = get_api_key()
+    if api_key:
+        return _StaticApiKeyCredential(api_key)
+    from azure.identity.aio import DefaultAzureCredential
+
+    return DefaultAzureCredential()
+
+
+def _get_foundry_headers() -> dict[str, str] | None:
+    api_key = get_api_key()
+    return {"api-key": api_key} if api_key else None
+
+
 def get_foundry_endpoint() -> str:
     """Endpoint del proyecto Foundry (FOUNDRY_PROJECT_ENDPOINT o AzureOpenAI:EndpointProject)."""
     value = _get_optional("EndpointProject", "FOUNDRY_PROJECT_ENDPOINT")
@@ -184,25 +228,16 @@ def get_foundry_agent_name() -> str:
 def create_foundry_client():
     """Crea un `FoundryChatClient` apuntando a tu proyecto Foundry.
 
-    Requiere `az login` — Foundry no soporta API key.
-
-    Úsalo así::
-
-        from agent_framework import Agent
-        from helpers.config import create_foundry_client
-
-        agent = Agent(
-            client=create_foundry_client(),
-            instructions="...",
-        )
+    Soporta tanto autenticación por API key (`AZURE_OPENAI_API_KEY` / `ApiKey` para asistentes
+    sin acceso a la suscripción) como `DefaultAzureCredential` (`az login`).
     """
     from agent_framework.foundry import FoundryChatClient
-    from azure.identity.aio import DefaultAzureCredential
 
     return FoundryChatClient(
         project_endpoint=get_foundry_endpoint(),
         model=get_foundry_model(),
-        credential=DefaultAzureCredential(),
+        credential=_get_foundry_credential(),
+        default_headers=_get_foundry_headers(),
     )
 
 
@@ -217,14 +252,15 @@ async def ensure_foundry_agent(
     """Paso 1 (Gobernanza en Microsoft Foundry Agent Service):
     Asegura que el agente exista en el catálogo de Microsoft Foundry Agent Service
     con el modelo de razonamiento (`gpt-5.4` + `Reasoning(effort="low", summary="detailed")`).
-    Si ya existe con la misma definición, NO crea una nueva versión sino que reutiliza la actual.
+    - Si se usa `DefaultAzureCredential` y ya existe con la misma definición, reutiliza la versión actual.
+    - Si se usa `AZURE_OPENAI_API_KEY` (asistente sin acceso a la suscripción), referencia directamente
+      el agente ya publicado en el proyecto de Foundry (`version="latest"`).
     Retorna `(agent_name, version)`.
     """
     from azure.ai.projects.aio import AIProjectClient
     from azure.ai.projects.models import FunctionTool as FoundryFunctionToolDef
     from azure.ai.projects.models import PromptAgentDefinition, Reasoning
     from azure.core.exceptions import ResourceNotFoundError
-    from azure.identity.aio import DefaultAzureCredential
 
     foundry_tools: list[Any] = []
     tool_names: list[str] = []
@@ -265,7 +301,12 @@ async def ensure_foundry_agent(
     if agent_name in _ENSURED_LAB_AGENTS and _ENSURED_LAB_AGENTS[agent_name][0] == signature:
         return agent_name, _ENSURED_LAB_AGENTS[agent_name][1]
 
-    credential = DefaultAzureCredential()
+    # Modo ApiKey: los agentes del taller ya están publicados en el proyecto de Foundry
+    if get_api_key():
+        _ENSURED_LAB_AGENTS[agent_name] = (signature, "latest")
+        return agent_name, "latest"
+
+    credential = _get_foundry_credential()
     async with AIProjectClient(endpoint=get_foundry_endpoint(), credential=credential) as project:
         try:
             existing = await project.agents.get(agent_name=agent_name)
@@ -308,13 +349,20 @@ async def ensure_foundry_agent(
 
 
 async def get_existing_foundry_agent_details(agent_name: str) -> dict[str, str]:
-    """Consulta un agente que YA existe en Microsoft Foundry Agent Service (`project.agents.get`)
+    """Consulta un agente que YA existe en Microsoft Foundry Agent Service
     SIN crear una versión nueva. Retorna un dict con `name`, `id` y `version`.
     """
-    from azure.ai.projects.aio import AIProjectClient
-    from azure.identity.aio import DefaultAzureCredential
+    if get_api_key():
+        return {
+            "name": agent_name,
+            "id": agent_name,
+            "version": "latest",
+            "description": f"Agente gobernado {agent_name} en Foundry",
+        }
 
-    credential = DefaultAzureCredential()
+    from azure.ai.projects.aio import AIProjectClient
+
+    credential = _get_foundry_credential()
     async with AIProjectClient(endpoint=get_foundry_endpoint(), credential=credential) as project:
         details = await project.agents.get(agent_name=agent_name)
         latest = details.versions.get("latest") if isinstance(details.versions, dict) else getattr(details.versions, "latest", None)
@@ -337,22 +385,17 @@ async def get_existing_foundry_agent(
     tools: list[Any] | None = None,
 ):
     """Paso 2 (Consumo gobernado sin recrear):
-    Manda a llamar un agente YA existente en Microsoft Foundry Agent Service recuperándolo
-    por nombre y versión (`project.agents.get`) sin volverlo a crear.
-    Devuelve un agente conectado al `FoundryAgent` existente en el servicio, compatible con llamadas
-    directas y con todas las orquestaciones (`SequentialBuilder`, `ConcurrentBuilder`, `HandoffBuilder`, `GroupChatBuilder`).
+    Manda a llamar un agente YA existente en Microsoft Foundry Agent Service
+    sin volverlo a crear. Soporta tanto autenticación por API Key (`AZURE_OPENAI_API_KEY`)
+    como `DefaultAzureCredential` (`az login`).
     """
     from agent_framework import Agent, AgentSession
     from agent_framework.foundry import FoundryAgent
     from agent_framework_foundry._agent import _FoundryAgentChatClient
-    from azure.identity.aio import DefaultAzureCredential
 
     class _GovernedFoundryAgentChatClient(_FoundryAgentChatClient):
         async def _prepare_options(self, messages, options, **kwargs):
             opts = dict(options) if options else {}
-            # Foundry Agent Service no permite enviar 'text'/'text_format' en el request cuando se usa agent_reference;
-            # si un orquestador (como GroupChatBuilder) pasa response_format, lo removemos del wire payload
-            # para que el agente responda con el JSON solicitado en las instrucciones y GroupChat lo parsee.
             opts.pop("response_format", None)
             run_options = await super()._prepare_options(messages, opts, **kwargs)
             run_options.pop("text", None)
@@ -362,12 +405,9 @@ async def get_existing_foundry_agent(
     class GovernedFoundryAgent(Agent):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, **kwargs)
-            # Sesión por defecto gestionada automáticamente en el servidor de Foundry (service_session_id)
             self._default_session = AgentSession()
 
         def run(self, messages=None, *, stream: bool = False, session: AgentSession | None = None, **kwargs):
-            # Si el usuario invoca agent.run("...") con un prompt directo y no pasa session explícita,
-            # usamos automáticamente la sesión por defecto gestionada por Foundry sin que tenga que preocuparse por ella.
             effective_session = session if session is not None else (self._default_session if isinstance(messages, str) else None)
             if stream:
                 return super().run(messages, stream=True, session=effective_session, **kwargs)
@@ -379,14 +419,16 @@ async def get_existing_foundry_agent(
 
     info = await get_existing_foundry_agent_details(agent_name)
     resolved_description = description or info["description"] or f"Agente gobernado {agent_name} en Foundry"
+    resolved_version = None if info["version"] == "latest" else info["version"]
 
     raw_foundry_agent = FoundryAgent(
         project_endpoint=get_foundry_endpoint(),
         agent_name=agent_name,
-        agent_version=info["version"],
+        agent_version=resolved_version,
         name=agent_name,
         description=resolved_description,
-        credential=DefaultAzureCredential(),
+        credential=_get_foundry_credential(),
+        default_headers=_get_foundry_headers(),
         tools=tools,
         client_type=_GovernedFoundryAgentChatClient,
         require_per_service_call_history_persistence=True,

@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Azure.AI.Extensions.OpenAI;
@@ -159,6 +160,39 @@ internal sealed class FoundryOrchestrationSanitizingChatClient(IChatClient inner
 }
 
 /// <summary>
+/// Proveedor de token estático e inyección de encabezado <c>api-key</c> para permitir
+/// que los asistentes del taller sin acceso RBAC a la suscripción de Azure puedan usar
+/// tanto los modelos como el proyecto de Microsoft Foundry (<see cref="AIProjectClient"/>)
+/// autenticándose únicamente con <c>ApiKey</c>.
+/// </summary>
+internal sealed class StaticApiKeyTokenProvider(string apiKey) : AuthenticationTokenProvider
+{
+    public override GetTokenOptions CreateTokenOptions(IReadOnlyDictionary<string, object> properties)
+        => new(properties);
+
+    public override AuthenticationToken GetToken(GetTokenOptions options, CancellationToken cancellationToken)
+        => new(apiKey, "Bearer", DateTimeOffset.MaxValue, null);
+
+    public override ValueTask<AuthenticationToken> GetTokenAsync(GetTokenOptions options, CancellationToken cancellationToken)
+        => new(new AuthenticationToken(apiKey, "Bearer", DateTimeOffset.MaxValue, null));
+}
+
+internal sealed class FoundryApiKeyPipelinePolicy(string apiKey) : PipelinePolicy
+{
+    public override void Process(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline, int currentIndex)
+    {
+        message.Request.Headers.Set("api-key", apiKey);
+        ProcessNext(message, pipeline, currentIndex);
+    }
+
+    public override ValueTask ProcessAsync(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline, int currentIndex)
+    {
+        message.Request.Headers.Set("api-key", apiKey);
+        return ProcessNextAsync(message, pipeline, currentIndex);
+    }
+}
+
+/// <summary>
 /// Clase auxiliar para configuración compartida en las pruebas del workshop.
 /// Proporciona métodos estáticos para crear clientes de Azure OpenAI (Responses API + razonamiento)
 /// y de Microsoft Foundry (<see cref="AIProjectClient"/>).
@@ -208,11 +242,20 @@ public static class TestConfiguration
         ?? throw new InvalidOperationException("Falta la configuración AzureOpenAI:EndpointProject");
 
     /// <summary>
-    /// API key opcional. Si está vacía se usa DefaultAzureCredential.
+    /// API key opcional. Si está definida, tanto los modelos (<see cref="AzureOpenAIClient"/>)
+    /// como el proyecto de Microsoft Foundry (<see cref="AIProjectClient"/>) se autentican con
+    /// esta llave sin requerir <c>az login</c> ni acceso RBAC a la suscripción.
+    /// Si está vacía, se usa <see cref="DefaultAzureCredential"/>.
     /// </summary>
     public static string? ApiKey =>
-        Configuration["AzureOpenAI:ApiKey"]
-        ?? Environment.GetEnvironmentVariable("AZURE_OPENAI_API_KEY");
+        (Configuration["AzureOpenAI:ApiKey"] is { Length: > 0 } k ? k : null)
+        ?? (Environment.GetEnvironmentVariable("AZURE_OPENAI_API_KEY") is { Length: > 0 } ek ? ek : null)
+        ?? (Environment.GetEnvironmentVariable("FOUNDRY_API_KEY") is { Length: > 0 } fk ? fk : null);
+
+    /// <summary>
+    /// Indica si se configuró autenticación mediante API Key.
+    /// </summary>
+    public static bool HasApiKey => !string.IsNullOrWhiteSpace(ApiKey);
 
     /// <summary>
     /// Obtiene el nombre del despliegue (deployment) configurado.
@@ -307,7 +350,17 @@ public static class TestConfiguration
     }
 
     private static readonly Lazy<AIProjectClient> _foundryProjectClient = new(() =>
-        new AIProjectClient(new Uri(EndpointProject), new DefaultAzureCredential()));
+    {
+        var endpointUri = new Uri(EndpointProject);
+        if (HasApiKey)
+        {
+            var options = new AIProjectClientOptions();
+            options.AddPolicy(new FoundryApiKeyPipelinePolicy(ApiKey!), PipelinePosition.PerCall);
+            return new AIProjectClient(endpointUri, new StaticApiKeyTokenProvider(ApiKey!), options);
+        }
+
+        return new AIProjectClient(endpointUri, new DefaultAzureCredential());
+    });
 
     private static readonly ConcurrentDictionary<string, (string Signature, ProjectsAgentVersion Version)> _ensuredLabAgents =
         new(StringComparer.OrdinalIgnoreCase);
@@ -318,7 +371,8 @@ public static class TestConfiguration
 
     /// <summary>
     /// Crea un <see cref="AIProjectClient"/> apuntando al proyecto de Microsoft Foundry configurado.
-    /// Requiere autenticación por token (DefaultAzureCredential / az login).
+    /// Soporta tanto autenticación con <see cref="ApiKey"/> (para participantes sin acceso a la suscripción)
+    /// como <see cref="DefaultAzureCredential"/> (<c>az login</c>).
     /// </summary>
     public static AIProjectClient CreateFoundryProjectClient() => _foundryProjectClient.Value;
 
@@ -333,8 +387,9 @@ public static class TestConfiguration
     /// Paso 1 (Gobernanza en Microsoft Foundry Agent Service):
     /// Asegura que el agente exista en el catálogo de Microsoft Foundry Agent Service con el modelo
     /// de razonamiento configurado (<see cref="DeploymentName"/> + <see cref="ReasoningEffort"/>).
-    /// Si el agente ya existe en Foundry con la misma definición e instrucciones, NO crea una nueva versión,
-    /// sino que reutiliza la versión existente en el servicio.
+    /// - Si se usa <see cref="DefaultAzureCredential"/> y el agente ya existe con la misma definición, reutiliza su versión.
+    /// - Si se usa <see cref="ApiKey"/> (participante sin acceso a la suscripción), referencia directamente la versión
+    ///   publicada en el proyecto de Foundry sin invocar el plano de administración.
     /// </summary>
     public static ProjectsAgentVersion EnsureFoundryAgent(
         string agentName,
@@ -362,11 +417,42 @@ public static class TestConfiguration
             }
         }
 
+        var definition = new DeclarativeAgentDefinition(model: DeploymentName)
+        {
+            Instructions = instructions,
+            ReasoningOptions = new ResponseReasoningOptions
+            {
+                ReasoningEffortLevel = ReasoningEffort,
+                ReasoningSummaryVerbosity = ReasoningSummary
+            }
+        };
+
+        foreach (var rt in responseTools)
+        {
+            definition.Tools.Add(rt);
+        }
+
         string signature = $"{DeploymentName}|{ReasoningEffort}|{ReasoningSummary}|{description}|{instructions}|{string.Join(",", toolNames)}";
 
         if (_ensuredLabAgents.TryGetValue(agentName, out var cached) && cached.Signature == signature)
         {
             return cached.Version;
+        }
+
+        // Modo ApiKey: los agentes ya están publicados en el proyecto de Foundry; no se invoca el plano de administración ARM.
+        if (HasApiKey)
+        {
+            ProjectsAgentVersion apiKeyVersion = ProjectsAgentsModelFactory.ProjectsAgentVersion(
+                metadata: new Dictionary<string, string>(),
+                id: $"{agentName}:latest",
+                name: agentName,
+                version: "latest",
+                description: description ?? string.Empty,
+                createdAt: DateTimeOffset.UtcNow,
+                definition: definition);
+
+            _ensuredLabAgents[agentName] = (signature, apiKeyVersion);
+            return apiKeyVersion;
         }
 
         var admin = CreateFoundryProjectClient().AgentAdministrationClient;
@@ -404,21 +490,6 @@ public static class TestConfiguration
             // El agente aún no existe en el proyecto de Foundry; se creará a continuación.
         }
 
-        var definition = new DeclarativeAgentDefinition(model: DeploymentName)
-        {
-            Instructions = instructions,
-            ReasoningOptions = new ResponseReasoningOptions
-            {
-                ReasoningEffortLevel = ReasoningEffort,
-                ReasoningSummaryVerbosity = ReasoningSummary
-            }
-        };
-
-        foreach (var rt in responseTools)
-        {
-            definition.Tools.Add(rt);
-        }
-
         var creationOptions = new ProjectsAgentVersionCreationOptions(definition);
         if (!string.IsNullOrWhiteSpace(description))
         {
@@ -432,11 +503,36 @@ public static class TestConfiguration
 
     /// <summary>
     /// Paso 2 (Consumo gobernado sin recrear):
-    /// Consulta un agente que YA existe en Microsoft Foundry Agent Service (<c>admin.GetAgent(agentName)</c>)
+    /// Consulta un agente que YA existe en Microsoft Foundry Agent Service
     /// y devuelve su registro <see cref="ProjectsAgentRecord"/> sin crear una nueva versión.
     /// </summary>
     public static ProjectsAgentRecord GetExistingFoundryAgentRecord(string agentName)
     {
+        if (HasApiKey)
+        {
+            string json = $$"""
+                {
+                  "object": "agent",
+                  "id": "{{agentName}}",
+                  "name": "{{agentName}}",
+                  "versions": {
+                    "latest": {
+                      "id": "{{agentName}}:latest",
+                      "name": "{{agentName}}",
+                      "version": "latest",
+                      "created_at": 1700000000,
+                      "definition": {
+                        "kind": "prompt",
+                        "model": "{{DeploymentName}}",
+                        "instructions": ""
+                      }
+                    }
+                  }
+                }
+                """;
+            return ModelReaderWriter.Read<ProjectsAgentRecord>(BinaryData.FromString(json))!;
+        }
+
         var admin = CreateFoundryProjectClient().AgentAdministrationClient;
         return admin.GetAgent(agentName);
     }
@@ -444,14 +540,23 @@ public static class TestConfiguration
     /// <summary>
     /// Paso 2 (Consumo gobernado sin recrear):
     /// Manda a llamar un agente YA registrado en Microsoft Foundry Agent Service por su nombre,
-    /// recuperándolo con <c>GetAgent(agentName)</c> y envolviéndolo como <see cref="FoundryAgent"/>
-    /// SIN volverlo a crear.
+    /// envolviéndolo como <see cref="FoundryAgent"/> SIN volverlo a crear.
+    /// Soporta tanto autenticación por <see cref="ApiKey"/> como <see cref="DefaultAzureCredential"/>.
     /// </summary>
     public static FoundryAgent GetExistingFoundryAgent(
         string agentName,
         IList<AITool>? localTools = null)
     {
         AIProjectClient projectClient = CreateFoundryProjectClient();
+
+        if (HasApiKey)
+        {
+            return projectClient.AsAIAgent(
+                new AgentReference(agentName),
+                tools: localTools,
+                clientFactory: inner => new FoundryOrchestrationSanitizingChatClient(inner));
+        }
+
         ProjectsAgentRecord agentRecord = projectClient.AgentAdministrationClient.GetAgent(agentName);
         ProjectsAgentVersion latestVersion = agentRecord.GetLatestVersion();
 
