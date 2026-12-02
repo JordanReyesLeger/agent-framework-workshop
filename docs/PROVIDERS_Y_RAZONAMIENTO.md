@@ -2,7 +2,7 @@
 
 > **Fuentes oficiales:** [Providers Overview](https://learn.microsoft.com/en-us/agent-framework/agents/providers/) · [Azure OpenAI Agents](https://learn.microsoft.com/en-us/agent-framework/agents/providers/azure-openai) · [TextReasoningContent (.NET)](https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.ai.textreasoningcontent) · [TextReasoningContent (Python)](https://learn.microsoft.com/en-us/python/api/agent-framework-core/agent_framework.textreasoningcontent)
 > **Última actualización:** 15 de julio, 2026 (docs oficiales actualizadas 10/07/2026)
-> **Aplica a:** `02-AFWebChat` (app C#/.NET) y `01-AgentFrameworkTests*` (workshops C# + Python)
+> **Aplica a:** `02-AFWebChat` (app C#/.NET) y `01-AgentFramework-CSharp*` (workshops C# + Python)
 
 ---
 
@@ -405,7 +405,7 @@ agent = OpenAIChatClient().as_agent(name="Resp", instructions="Eres útil.")
 
 ### 3. Microsoft Foundry
 
-Plataforma **gestionada** de Azure. Además de inferencia, puede **hospedar y versionar** agentes. Requiere **autenticación por token** (`az login` / Managed Identity) — la API key **no** es soportada por el SDK de Foundry. Ofrece **dos patrones** (ver también el notebook [18_foundry_agents.ipynb](../../01-AgentFrameworkTests-Python/notebooks/18_foundry_agents.ipynb)):
+Plataforma **gestionada** de Azure. Además de inferencia, puede **hospedar y versionar** agentes. Requiere **autenticación por token** (`az login` / Managed Identity) — la API key **no** es soportada por el SDK de Foundry. Ofrece **dos patrones** (ver también el notebook [18_foundry_agents.ipynb](../../01-AgentFramework-Python/notebooks/18_foundry_agents.ipynb)):
 
 | Patrón | .NET | Python | Cuándo |
 | --- | --- | --- | --- |
@@ -721,7 +721,7 @@ Cuando usas **estado en servidor** (Responses / Threads / Stored completions):
 | Azure OpenAI reasoning (razonamiento oculto en Chat Completions) | [learn.microsoft.com](https://learn.microsoft.com/en-us/azure/ai-foundry/openai/how-to/reasoning) |
 | `reasoning_content` no expuesto en el SDK .NET | [dotnet/extensions#6208](https://github.com/dotnet/extensions/issues/6208) |
 | Chat Completions con soporte limitado de reasoning | [agent-framework#3662](https://github.com/microsoft/agent-framework/discussions/3662) |
-| Historial y costo por API (notebook interno) | [06_conversations_sessions.ipynb](../../01-AgentFrameworkTests-Python/notebooks/06_conversations_sessions.ipynb) |
-| Patrones de Foundry (notebook interno) | [18_foundry_agents.ipynb](../../01-AgentFrameworkTests-Python/notebooks/18_foundry_agents.ipynb) |
+| Historial y costo por API (notebook interno) | [06_conversations_sessions.ipynb](../../01-AgentFramework-Python/notebooks/06_conversations_sessions.ipynb) |
+| Patrones de Foundry (notebook interno) | [18_foundry_agents.ipynb](../../01-AgentFramework-Python/notebooks/18_foundry_agents.ipynb) |
 
 > Las funciones **preview** y los nombres de clases del SDK pueden cambiar entre versiones — confirma siempre en los enlaces oficiales.

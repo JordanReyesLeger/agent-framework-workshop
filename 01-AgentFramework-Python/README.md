@@ -2,7 +2,7 @@
 
 > Workshop interactivo en **Jupyter notebooks** que cubre las funcionalidades principales del **Microsoft Agent Framework** para Python (`agent-framework`).
 >
-> Espejo del workshop C# que está en [`../01-AgentFrameworkTests/`](../01-AgentFrameworkTests/).
+> Espejo del workshop C# que está en [`../01-AgentFramework-CSharp/`](../01-AgentFramework-CSharp/).
 
 ## 🚀 Inicio rápido
 
@@ -62,7 +62,7 @@ AZURE_OPENAI_MODEL=gpt-4o
 
 ### Opción 2 — `appsettings.Development.json` (paridad con el workshop C#)
 
-Útil si vienes del [workshop C#](../01-AgentFrameworkTests/) y quieres la misma estructura:
+Útil si vienes del [workshop C#](../01-AgentFramework-CSharp/) y quieres la misma estructura:
 
 ```powershell
 copy appsettings.json appsettings.Development.json
@@ -161,7 +161,7 @@ export AZURE_OPENAI_MODEL="gpt-4o"
 ## 🗂️ Estructura
 
 ```
-01-AgentFrameworkTests-Python/
+01-AgentFramework-Python/
 ├── README.md                            # esta guía
 ├── WORKSHOP.md                          # tabla de equivalencias C# ↔ Python
 ├── requirements.txt

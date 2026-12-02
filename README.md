@@ -125,14 +125,14 @@ flowchart TB
 
 ```text
 .
-├── AgentFrameworkWorkshop.sln           Solución .NET 9 lista para Visual Studio / VS Code
 ├── README.md                            Esta guía paso a paso del taller
 ├── .github/
 │   └── copilot-instructions.md          Instrucciones de arquitectura para GitHub Copilot
 ├── docs/
 │   └── PROVIDERS_Y_RAZONAMIENTO.md      Guía profunda: Responses API vs Chat Completions y Razonamiento
-├── 01-AgentFrameworkTests/              🔷 TALLER PRINCIPAL EN C# (.NET 9 + xUnit)
-│   ├── 01-AgentFrameworkTests.csproj    Paquetes Microsoft.Agents.AI 1.5, Workflows 1.1, Foundry 1.5
+├── 01-AgentFramework-CSharp/            🔷 TALLER PRINCIPAL EN C# (.NET 9 + xUnit)
+│   ├── AgentFrameworkWorkshop.sln       Solución .NET 9 lista para Visual Studio / VS Code
+│   ├── 01-AgentFramework-CSharp.csproj  Paquetes Microsoft.Agents.AI 1.5, Workflows 1.1, Foundry 1.5
 │   ├── appsettings.json                 Plantilla de configuración
 │   ├── appsettings.Development.json     Tus endpoints locales (ignorado por Git)
 │   ├── WORKSHOP.md                      Índice rápido de las 70 pruebas
@@ -145,7 +145,7 @@ flowchart TB
 │       ├── 10_OrchestrationSequential.cs
 │       ├── ...
 │       └── 18_AgentsInWorkflows.cs
-└── 01-AgentFrameworkTests-Python/       🐍 ESPEJO 1:1 EN PYTHON (Jupyter Notebooks)
+└── 01-AgentFramework-Python/            🐍 ESPEJO 1:1 EN PYTHON (Jupyter Notebooks)
     ├── requirements.txt
     ├── .env.example
     ├── helpers/config.py
@@ -231,10 +231,10 @@ az role assignment create --assignee $USER_OBJECT_ID --role "Azure AI Developer"
 
 ### 3 · Configura `appsettings.Development.json` (Con `ApiKey` o con `az login`)
 
-1. Crea una copia de `01-AgentFrameworkTests/appsettings.json` llamada **`01-AgentFrameworkTests/appsettings.Development.json`** (este archivo está en `.gitignore` para que nunca subas tus endpoints o llaves por accidente):
+1. Crea una copia de `01-AgentFramework-CSharp/appsettings.json` llamada **`01-AgentFramework-CSharp/appsettings.Development.json`** (este archivo está en `.gitignore` para que nunca subas tus endpoints o llaves por accidente):
 
 ```powershell
-Copy-Item 01-AgentFrameworkTests\appsettings.json 01-AgentFrameworkTests\appsettings.Development.json
+Copy-Item 01-AgentFramework-CSharp\appsettings.json 01-AgentFramework-CSharp\appsettings.Development.json
 ```
 
 2. El taller soporta **dos modos de autenticación** tanto para los **modelos (Módulos 00 → 08)** como para el **proyecto de Microsoft Foundry y sus agentes gobernados (Módulos 09 → 18)**:
@@ -477,7 +477,7 @@ flowchart LR
 ### 💻 Ejemplo sencillo en C# y Python: Crear en el laboratorio y Mandar a Llamar sin Recrear
 
 ```csharp
-// 🔷 C# (01-AgentFrameworkTests/Tests/09_FoundryAgents.cs)
+// 🔷 C# (01-AgentFramework-CSharp/Tests/09_FoundryAgents.cs)
 
 // 1️⃣ Crear/asegurar en el mismo laboratorio en Foundry Agent Service (con razonamiento gpt-5.4)
 ProjectsAgentVersion createdVersion = TestConfiguration.EnsureFoundryAgent(
@@ -494,7 +494,7 @@ AgentResponse response = await agente.RunAsync("¿Qué ventaja tiene versionar u
 ```
 
 ```python
-# 🐍 Python (01-AgentFrameworkTests-Python/notebooks/09_foundry_agents.ipynb)
+# 🐍 Python (01-AgentFramework-Python/notebooks/09_foundry_agents.ipynb)
 
 # 1️⃣ Crear/asegurar en el mismo laboratorio en Foundry Agent Service (con razonamiento gpt-5.4)
 _, arq_ver = await ensure_foundry_agent(
@@ -615,7 +615,7 @@ Una vez que hayas ejecutado los módulos, abre **GitHub Copilot Chat** en VS Cod
 
 ### Reto 1 · Nuevo Function Tool con Aprobación Humana (Módulos 03 y 04)
 ```text
-En 01-AgentFrameworkTests/Tests/04_ToolApproval.cs agrega una prueba llamada
+En 01-AgentFramework-CSharp/Tests/04_ToolApproval.cs agrega una prueba llamada
 Should_Reject_Destructive_Database_Drop que envuelva una herramienta DropTable con
 ApprovalRequiredAIFunction, envíe approve: false usando AutoApproveAllAsync y verifique
 que el agente informa que la operación fue cancelada por el usuario.
@@ -623,7 +623,7 @@ que el agente informa que la operación fue cancelada por el usuario.
 
 ### Reto 2 · Nuevo Context Provider de Preferencias de Usuario (Módulo 07)
 ```text
-En 01-AgentFrameworkTests/Tests/07_ContextProviders.cs crea un UserPreferencesProvider
+En 01-AgentFramework-CSharp/Tests/07_ContextProviders.cs crea un UserPreferencesProvider
 que inyecte el idioma preferido y nivel técnico del usuario desde session.StateBag, y
 agrega un [Fact] que compruebe que el agente adapta su explicación al cambiar el nivel
 de "Principiante" a "Arquitecto Senior".
@@ -631,7 +631,7 @@ de "Principiante" a "Arquitecto Senior".
 
 ### Reto 3 · Nuevo Especialista en Handoff (Módulo 11)
 ```text
-En 01-AgentFrameworkTests/Tests/11_OrchestrationHandoff.cs agrega un quinto agente
+En 01-AgentFramework-CSharp/Tests/11_OrchestrationHandoff.cs agrega un quinto agente
 llamado warranty_agent con una herramienta CheckWarrantyStatus, conéctalo desde
 triage_agent con .WithHandoffs y crea una prueba donde el cliente consulte la garantía
 de su producto.
@@ -639,7 +639,7 @@ de su producto.
 
 ### Reto 4 · Auditor de Seguridad en la Junta de Equipo (Módulo 12)
 ```text
-En 01-AgentFrameworkTests/Tests/12_OrchestrationGroupChat.cs agrega un participante
+En 01-AgentFramework-CSharp/Tests/12_OrchestrationGroupChat.cs agrega un participante
 llamado CISO (Chief Information Security Officer) a la junta técnica del equipo de
 desarrollo para que evalúe riesgos de seguridad y cumplimiento (GDPR/ cifrado) del
 sistema de notificaciones.
@@ -649,10 +649,10 @@ sistema de notificaciones.
 
 ## 🐍 Espejo 1:1 en Python (Jupyter Notebooks)
 
-¿Tu equipo trabaja también en Python o quieres comparar cómo se escribe exactamente el mismo patrón en ambos lenguajes? La carpeta [`01-AgentFrameworkTests-Python/`](./01-AgentFrameworkTests-Python/) contiene los **mismos 19 módulos (`00` → `18`)** como notebooks interactivos de Jupyter:
+¿Tu equipo trabaja también en Python o quieres comparar cómo se escribe exactamente el mismo patrón en ambos lenguajes? La carpeta [`01-AgentFramework-Python/`](./01-AgentFramework-Python/) contiene los **mismos 19 módulos (`00` → `18`)** como notebooks interactivos de Jupyter:
 
 ```powershell
-cd 01-AgentFrameworkTests-Python
+cd 01-AgentFramework-Python
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
@@ -663,7 +663,7 @@ copy .env.example .env
 python validate_all_notebooks.py
 ```
 
-Consulta [`01-AgentFrameworkTests-Python/README.md`](./01-AgentFrameworkTests-Python/README.md) y [`01-AgentFrameworkTests-Python/WORKSHOP.md`](./01-AgentFrameworkTests-Python/WORKSHOP.md) para la tabla completa de equivalencias C# ↔ Python.
+Consulta [`01-AgentFramework-Python/README.md`](./01-AgentFramework-Python/README.md) y [`01-AgentFramework-Python/WORKSHOP.md`](./01-AgentFramework-Python/WORKSHOP.md) para la tabla completa de equivalencias C# ↔ Python.
 
 ---
 

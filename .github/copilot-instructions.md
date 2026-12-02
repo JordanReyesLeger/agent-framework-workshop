@@ -2,7 +2,7 @@
 
 Repositorio oficial del taller práctico de **Microsoft Agent Framework** en **C# (.NET 9)** y **Python**, conectado a **Microsoft Foundry** con modelos de razonamiento (serie `gpt-5.4` sobre la **Responses API**).
 
-El protagonista del repositorio es el proyecto de pruebas xUnit en C# (**`01-AgentFrameworkTests/`**), acompañado por su espejo exacto 1:1 en Jupyter Notebooks de Python (**`01-AgentFrameworkTests-Python/`**). Ambos recorren **19 módulos progresivos (`00` → `18`)** desde la creación básica de un agente hasta orquestaciones multi-agente, workflows determinísticos y agentes gestionados en Microsoft Foundry.
+El protagonista del repositorio es el proyecto de pruebas xUnit en C# (**`01-AgentFramework-CSharp/`**), acompañado por su espejo exacto 1:1 en Jupyter Notebooks de Python (**`01-AgentFramework-Python/`**). Ambos recorren **19 módulos progresivos (`00` → `18`)** desde la creación básica de un agente hasta orquestaciones multi-agente, workflows determinísticos y agentes gestionados en Microsoft Foundry.
 
 ---
 
@@ -10,18 +10,18 @@ El protagonista del repositorio es el proyecto de pruebas xUnit en C# (**`01-Age
 
 | Ruta | Qué contiene |
 | --- | --- |
-| `AgentFrameworkWorkshop.sln` | Solución .NET 9 en la raíz del repositorio |
-| `01-AgentFrameworkTests/` | **Taller principal en C# (.NET 9 + xUnit)** · 19 módulos (`00`→`18`) y 70 pruebas ejecutables |
-| `01-AgentFrameworkTests/Helpers/TestConfiguration.cs` | Fábrica central de clientes (`IChatClient`, `ReasoningChatClient`, `AIProjectClient`), provisión gobernada en Foundry (`EnsureFoundryAgent`), consumo sin recrear (`GetExistingFoundryAgent`) y agentes locales (`AIAgent`) |
-| `01-AgentFrameworkTests/Tests/` | Las 19 clases de pruebas (`00_BasicAgentCreation.cs` … `18_AgentsInWorkflows.cs`) |
-| `01-AgentFrameworkTests/WORKSHOP.md` | Guía de referencia rápida de los 19 módulos en C# |
-| `01-AgentFrameworkTests-Python/` | **Espejo 1:1 en Python** · 19 Jupyter Notebooks (`notebooks/00_*.ipynb` … `18_*.ipynb`) |
-| `01-AgentFrameworkTests-Python/helpers/config.py` | Equivalente en Python de `TestConfiguration.cs` (`create_chat_client()`, `create_foundry_client()`) |
+| `01-AgentFramework-CSharp/AgentFrameworkWorkshop.sln` | Solución .NET 9 dentro de la carpeta de C# |
+| `01-AgentFramework-CSharp/` | **Taller principal en C# (.NET 9 + xUnit)** · 19 módulos (`00`→`18`) y 70 pruebas ejecutables |
+| `01-AgentFramework-CSharp/Helpers/TestConfiguration.cs` | Fábrica central de clientes (`IChatClient`, `ReasoningChatClient`, `AIProjectClient`), provisión gobernada en Foundry (`EnsureFoundryAgent`), consumo sin recrear (`GetExistingFoundryAgent`) y agentes locales (`AIAgent`) |
+| `01-AgentFramework-CSharp/Tests/` | Las 19 clases de pruebas (`00_BasicAgentCreation.cs` … `18_AgentsInWorkflows.cs`) |
+| `01-AgentFramework-CSharp/WORKSHOP.md` | Guía de referencia rápida de los 19 módulos en C# |
+| `01-AgentFramework-Python/` | **Espejo 1:1 en Python** · 19 Jupyter Notebooks (`notebooks/00_*.ipynb` … `18_*.ipynb`) |
+| `01-AgentFramework-Python/helpers/config.py` | Equivalente en Python de `TestConfiguration.cs` (`create_chat_client()`, `create_foundry_client()`) |
 | `docs/PROVIDERS_Y_RAZONAMIENTO.md` | Guía técnica a fondo sobre Providers, Responses API vs Chat Completions y Razonamiento |
 
 ---
 
-## 🧠 Reglas de arquitectura y convenciones en C# (`01-AgentFrameworkTests/`)
+## 🧠 Reglas de arquitectura y convenciones en C# (`01-AgentFramework-CSharp/`)
 
 ### 1. Todo agente es un `AIAgent` creado vía `TestConfiguration`
 
@@ -74,7 +74,7 @@ AIAgent agent = TestConfiguration.CreateAgent(
 
 Cuando el usuario pida agregar, modificar o explicar un ejercicio, mantén siempre la numeración y paridad entre ambos lenguajes:
 
-| Módulo | Archivo C# (`01-AgentFrameworkTests/Tests/`) | Notebook Python (`01-AgentFrameworkTests-Python/notebooks/`) | API clave en C# |
+| Módulo | Archivo C# (`01-AgentFramework-CSharp/Tests/`) | Notebook Python (`01-AgentFramework-Python/notebooks/`) | API clave en C# |
 | --- | --- | --- | --- |
 | **00** | `00_BasicAgentCreation.cs` | `00_basic_agent_creation.ipynb` | `TestConfiguration.CreateAgent(...)`, `IChatClient.AsAIAgent(...)` |
 | **01** | `01_RunningAgents.cs` | `01_running_agents.ipynb` | `agent.RunAsync(...)`, `agent.RunStreamingAsync(...)`, `TextReasoningContent`, `ChatClientAgentRunOptions` |
@@ -106,7 +106,7 @@ Cuando el usuario pida agregar, modificar o explicar un ejercicio, mantén siemp
 2. **`TurnToken(emitEvents: true)` es obligatorio en workflows de agentes:**
    - Tras iniciar un workflow de agentes con `await InProcessExecution.RunStreamingAsync(workflow, input)`, debes enviar `await run.TrySendMessageAsync(new TurnToken(emitEvents: true));` para que los agentes procesen la entrada y emitan eventos de streaming.
 3. **Diagnósticos experimentales suprimidos en `.csproj`:**
-   - Las APIs de compactación (`MAAI001`), handoff (`MAAIW001`), responses (`OPENAI001`) y extensions (`MEAI001`) están marcadas como `[Experimental]` en el SDK. Ya están incluidas en `<NoWarn>` dentro de `01-AgentFrameworkTests.csproj`.
+   - Las APIs de compactación (`MAAI001`), handoff (`MAAIW001`), responses (`OPENAI001`) y extensions (`MEAI001`) están marcadas como `[Experimental]` en el SDK. Ya están incluidas en `<NoWarn>` dentro de `01-AgentFramework-CSharp.csproj`.
 4. **Autenticación y RBAC en Microsoft Foundry:**
    - El rol ARM `Owner` sobre la suscripción **no incluye permisos de plano de datos (`dataActions`)** para invocar modelos ni crear agentes en Foundry. El usuario necesita:
      - `Cognitive Services OpenAI User`

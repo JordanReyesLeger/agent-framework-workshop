@@ -1,6 +1,6 @@
 # 🧪 Workshop: Microsoft Agent Framework — Pruebas Unitarias (C#)
 
-> Proyecto de demostración con pruebas unitarias xUnit que cubren las funcionalidades principales del **Microsoft Agent Framework** (`Microsoft.Agents.AI`, `Microsoft.Agents.AI.OpenAI`, `Microsoft.Agents.AI.Workflows` y `Microsoft.Agents.AI.Foundry`), alineado 1 a 1 con los **19 módulos (00→18)** del [workshop en Python](../01-AgentFrameworkTests-Python/).
+> Proyecto de demostración con pruebas unitarias xUnit que cubren las funcionalidades principales del **Microsoft Agent Framework** (`Microsoft.Agents.AI`, `Microsoft.Agents.AI.OpenAI`, `Microsoft.Agents.AI.Workflows` y `Microsoft.Agents.AI.Foundry`), alineado 1 a 1 con los **19 módulos (00→18)** del [workshop en Python](../01-AgentFramework-Python/).
 
 ## 📋 Requisitos previos
 

@@ -40,7 +40,7 @@
 
 ## 🔑 Equivalencias C# ↔ Python
 
-Esta tabla te ayuda si vienes del [workshop C#](../01-AgentFrameworkTests/WORKSHOP.md) y quieres mapear los conceptos.
+Esta tabla te ayuda si vienes del [workshop C#](../01-AgentFramework-CSharp/WORKSHOP.md) y quieres mapear los conceptos.
 
 | Concepto | C# (`Microsoft.Agents.AI`) | Python (`agent-framework`) |
 |----------|----------------------------|----------------------------|
@@ -106,10 +106,10 @@ agent = Agent(
 1. Los notebooks **00-08** y **12-13** requieren Azure OpenAI (llaman al modelo real).
 2. Los notebooks **09-11** (workflows) son determinísticos y no consumen tokens.
 3. **Pydantic** se usa para los modelos de salida estructurada — el framework convierte automáticamente el modelo a JSON Schema para el parámetro `response_format`.
-4. La estructura mantiene paridad 1:1 con el [workshop C#](../01-AgentFrameworkTests/WORKSHOP.md) para facilitar la comparación entre ambas versiones.
+4. La estructura mantiene paridad 1:1 con el [workshop C#](../01-AgentFramework-CSharp/WORKSHOP.md) para facilitar la comparación entre ambas versiones.
 
 ## 📚 Referencias
 
 - 🐍 [Samples oficiales del SDK Python](https://github.com/microsoft/agent-framework/tree/main/python/samples)
 - 📘 [Repo principal microsoft/agent-framework](https://github.com/microsoft/agent-framework)
-- 🔷 [Workshop equivalente en C#](../01-AgentFrameworkTests/WORKSHOP.md)
+- 🔷 [Workshop equivalente en C#](../01-AgentFramework-CSharp/WORKSHOP.md)
