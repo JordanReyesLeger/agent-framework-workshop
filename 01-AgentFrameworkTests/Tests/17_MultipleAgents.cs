@@ -7,15 +7,15 @@ using Xunit.Abstractions;
 namespace AgentFrameworkTests.Tests;
 
 /// <summary>
-/// Módulo 16: Múltiples agentes (coordinación manual).
-/// Demuestra cómo crear varios agentes especializados y coordinarlos
-/// de forma secuencial o en paralelo con Task.WhenAll.
+/// Módulo 17: Múltiples agentes de Foundry Agent Service (coordinación manual).
+/// Demuestra cómo asegurar varios agentes especializados en Foundry Agent Service,
+/// mandarlos a llamar sin volverlos a crear y coordinarlos de forma secuencial o en paralelo con Task.WhenAll.
 /// </summary>
-public class _16_MultipleAgents
+public class _17_MultipleAgents
 {
     private readonly ITestOutputHelper _output;
 
-    public _16_MultipleAgents(ITestOutputHelper output)
+    public _17_MultipleAgents(ITestOutputHelper output)
     {
         _output = output;
     }

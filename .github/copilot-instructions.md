@@ -11,9 +11,9 @@ El protagonista del repositorio es el proyecto de pruebas xUnit en C# (**`01-Age
 | Ruta | Qué contiene |
 | --- | --- |
 | `AgentFrameworkWorkshop.sln` | Solución .NET 9 en la raíz del repositorio |
-| `01-AgentFrameworkTests/` | **Taller principal en C# (.NET 9 + xUnit)** · 19 módulos (`00`→`18`) y 71 pruebas ejecutables |
+| `01-AgentFrameworkTests/` | **Taller principal en C# (.NET 9 + xUnit)** · 19 módulos (`00`→`18`) y 70 pruebas ejecutables |
 | `01-AgentFrameworkTests/Helpers/TestConfiguration.cs` | Fábrica central de clientes (`IChatClient`, `ReasoningChatClient`, `AIProjectClient`), provisión gobernada en Foundry (`EnsureFoundryAgent`), consumo sin recrear (`GetExistingFoundryAgent`) y agentes locales (`AIAgent`) |
-| `01-AgentFrameworkTests/Tests/` | Las 19 clases de pruebas (`00_BasicAgentCreation.cs` … `18_FoundryAgents.cs`) |
+| `01-AgentFrameworkTests/Tests/` | Las 19 clases de pruebas (`00_BasicAgentCreation.cs` … `18_AgentsInWorkflows.cs`) |
 | `01-AgentFrameworkTests/WORKSHOP.md` | Guía de referencia rápida de los 19 módulos en C# |
 | `01-AgentFrameworkTests-Python/` | **Espejo 1:1 en Python** · 19 Jupyter Notebooks (`notebooks/00_*.ipynb` … `18_*.ipynb`) |
 | `01-AgentFrameworkTests-Python/helpers/config.py` | Equivalente en Python de `TestConfiguration.cs` (`create_chat_client()`, `create_foundry_client()`) |
@@ -61,9 +61,9 @@ AIAgent agent = TestConfiguration.CreateAgent(
 **Orden pedagógico de los 5 bloques del taller:**
 1. **Bloque 1 (Módulos 00 → 05):** Fundamentos del Agente
 2. **Bloque 2 (Módulos 06 → 08):** Memoria, Compactación, Contexto y Middleware
-3. **Bloque 3 (Módulo 18):** **Gobernanza de IA con Microsoft Foundry Agent Service** (crear agente en el laboratorio, mandarlo a llamar sin recrearlo y orquestarlo)
-4. **Bloque 4 (Módulos 09 → 12):** **Orquestaciones Multi-Agente utilizando los agentes gobernados de Foundry Agent Service** (`Sequential`, `Concurrent`, `Handoff`, `Group Chat`)
-5. **Bloque 5 (Módulos 13 → 17):** Workflows determinísticos (`13`→`15`) y grafos de agentes con Foundry (`16`→`17`)
+3. **Bloque 3 (Módulo 09):** **Introducción a Microsoft Foundry Agent Service y Gobernanza de IA** (crear agente en el laboratorio y ejemplos sencillos de cómo mandarlo a llamar sin recrearlo)
+4. **Bloque 4 (Módulos 10 → 13):** **Orquestaciones Multi-Agente utilizando los agentes gobernados de Foundry Agent Service** (`Sequential`, `Concurrent`, `Handoff`, `Group Chat`)
+5. **Bloque 5 (Módulos 14 → 18):** Workflows determinísticos (`14`→`16`) y grafos de agentes con Foundry (`17`→`18`)
 
 **Detalles críticos sobre modelos de razonamiento (`gpt-5.4`):**
 - **El resumen de razonamiento (`TextReasoningContent`) solo se expone por la Responses API**, nunca por Chat Completions en modelos OpenAI/GPT-5.
@@ -85,16 +85,16 @@ Cuando el usuario pida agregar, modificar o explicar un ejercicio, mantén siemp
 | **06** | `06_ConversationsSessions.cs` | `06_conversations_sessions.ipynb` | `AgentSession`, `StateBag`, `InMemoryChatHistoryProvider`, `SerializeSessionAsync`, `SlidingWindowCompactionStrategy`, `SummarizationCompactionStrategy`, `PipelineCompactionStrategy` |
 | **07** | `07_ContextProviders.cs` | `07_context_providers.ipynb` | Subclase de `AIContextProvider` (`ProvideAIContextAsync`), `ChatClientAgentOptions.AIContextProviders` |
 | **08** | `08_AgentPipelineMiddleware.cs` | `08_agent_pipeline_middleware.ipynb` | `agent.AsBuilder().Use((messages, session, options, next, ct) => ...).Build()` |
-| **09** | `09_OrchestrationSequential.cs` | `09_orchestration_sequential.ipynb` | `AgentWorkflowBuilder.BuildSequential(...)`, `ForwardIncomingMessages = false`, `RequestInfoEvent` |
-| **10** | `10_OrchestrationConcurrent.cs` | `10_orchestration_concurrent.ipynb` | `AgentWorkflowBuilder.BuildConcurrent(agents, aggregator)` |
-| **11** | `11_OrchestrationHandoff.cs` | `11_orchestration_handoff.ipynb` | `AgentWorkflowBuilder.CreateHandoffBuilderWith(triage).WithHandoffs(...)` |
-| **12** | `12_OrchestrationGroupChat.cs` | `12_orchestration_groupchat.ipynb` | `AgentWorkflowBuilder.CreateGroupChatBuilderWith(...)`, `RoundRobinGroupChatManager`, subclases de `GroupChatManager` |
-| **13** | `13_WorkflowsExecutors.cs` | `13_workflows_executors.ipynb` | `Executor<TIn, TOut>`, `[YieldsOutput]`, `WorkflowBuilder`, `QueueStateUpdateAsync` / `ReadStateAsync` |
-| **14** | `14_WorkflowsEdges.cs` | `14_workflows_edges.ipynb` | `AddEdge<T>(condition:)`, `AddSwitch` (`SwitchBuilder`), `AddFanOutEdge<T>(targetSelector:)` |
-| **15** | `15_WorkflowsEvents.cs` | `15_workflows_events.ipynb` | `ExecutorCompletedEvent`, `WorkflowOutputEvent`, `[SendsMessage]` loop convergente |
-| **16** | `16_MultipleAgents.cs` | `16_multiple_agents.ipynb` | Coordinación manual secuencial y paralela con `Task.WhenAll` |
-| **17** | `17_AgentsInWorkflows.cs` | `17_agents_in_workflows.ipynb` | `agent.BindAsExecutor(AIAgentHostOptions)` + `WorkflowBuilder.AddEdge` |
-| **18** | `18_FoundryAgents.cs` | `18_foundry_agents.ipynb` | `AIProjectClient.AsAIAgent(model, ...)`, `FoundryAITool`, `DeclarativeAgentDefinition`, `CreateAgentVersion`, `FoundryAgent` |
+| **09** | `09_FoundryAgents.cs` | `09_foundry_agents.ipynb` | `AIProjectClient.AsAIAgent(model, ...)`, `FoundryAITool`, `EnsureFoundryAgent`, `GetExistingFoundryAgent`, `FoundryAgent` |
+| **10** | `10_OrchestrationSequential.cs` | `10_orchestration_sequential.ipynb` | `AgentWorkflowBuilder.BuildSequential(...)`, `ForwardIncomingMessages = false`, `RequestInfoEvent` (con `FoundryAgent`) |
+| **11** | `11_OrchestrationConcurrent.cs` | `11_orchestration_concurrent.ipynb` | `AgentWorkflowBuilder.BuildConcurrent(agents, aggregator)` (con `FoundryAgent`) |
+| **12** | `12_OrchestrationHandoff.cs` | `12_orchestration_handoff.ipynb` | `AgentWorkflowBuilder.CreateHandoffBuilderWith(triage).WithHandoffs(...)` (con `FoundryAgent`) |
+| **13** | `13_OrchestrationGroupChat.cs` | `13_orchestration_groupchat.ipynb` | `AgentWorkflowBuilder.CreateGroupChatBuilderWith(...)`, `RoundRobinGroupChatManager`, subclases de `GroupChatManager` (con `FoundryAgent`) |
+| **14** | `14_WorkflowsExecutors.cs` | `14_workflows_executors.ipynb` | `Executor<TIn, TOut>`, `[YieldsOutput]`, `WorkflowBuilder`, `QueueStateUpdateAsync` / `ReadStateAsync` |
+| **15** | `15_WorkflowsEdges.cs` | `15_workflows_edges.ipynb` | `AddEdge<T>(condition:)`, `AddSwitch` (`SwitchBuilder`), `AddFanOutEdge<T>(targetSelector:)` |
+| **16** | `16_WorkflowsEvents.cs` | `16_workflows_events.ipynb` | `ExecutorCompletedEvent`, `WorkflowOutputEvent`, `[SendsMessage]` loop convergente |
+| **17** | `17_MultipleAgents.cs` | `17_multiple_agents.ipynb` | Coordinación manual secuencial y paralela con `Task.WhenAll` (con `FoundryAgent`) |
+| **18** | `18_AgentsInWorkflows.cs` | `18_agents_in_workflows.ipynb` | `agent.BindAsExecutor(AIAgentHostOptions)` + `WorkflowBuilder.AddEdge` (con `FoundryAgent`) |
 
 ---
 

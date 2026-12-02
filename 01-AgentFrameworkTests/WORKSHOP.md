@@ -54,16 +54,16 @@ dotnet test --logger "console;verbosity=detailed"
 | 06 | `Tests/06_ConversationsSessions.cs` | `06_conversations_sessions.ipynb` | `AgentSession`, `StateBag`, `InMemoryChatHistoryProvider`, serialización y compactación (`SlidingWindow`, `Summarization`, `Pipeline`) | ✅ |
 | 07 | `Tests/07_ContextProviders.cs` | `07_context_providers.ipynb` | `AIContextProvider`, múltiples proveedores y estado por sesión | ✅ |
 | 08 | `Tests/08_AgentPipelineMiddleware.cs` | `08_agent_pipeline_middleware.ipynb` | `agent.AsBuilder().Use(...)`, patrón cebolla y captura de metadatos | ✅ |
-| **09** | `Tests/09_OrchestrationSequential.cs` | `09_orchestration_sequential.ipynb` | 🆕 `AgentWorkflowBuilder.BuildSequential`, streaming por autor, `ForwardIncomingMessages = false` y pausa HITL | ✅ |
-| **10** | `Tests/10_OrchestrationConcurrent.cs` | `10_orchestration_concurrent.ipynb` | 🆕 `AgentWorkflowBuilder.BuildConcurrent`, agregador custom + síntesis LLM y streaming paralelo | ✅ |
-| **11** | `Tests/11_OrchestrationHandoff.cs` | `11_orchestration_handoff.ipynb` | 🆕 `AgentWorkflowBuilder.CreateHandoffBuilderWith`, `.WithHandoffs` restringidos y conversación multi-turno | ✅ |
-| **12** | `Tests/12_OrchestrationGroupChat.cs` | `12_orchestration_groupchat.ipynb` | 🆕 `CreateGroupChatBuilderWith`, `RoundRobinGroupChatManager`, selector por contenido, moderador LLM y junta de equipo | ✅ |
-| 13 | `Tests/13_WorkflowsExecutors.cs` | `13_workflows_executors.ipynb` | `Executor<TIn, TOut>`, `[YieldsOutput]`, `WorkflowBuilder` y estado compartido | ❌ |
-| 14 | `Tests/14_WorkflowsEdges.cs` | `14_workflows_edges.ipynb` | `AddEdge`, `AddEdge<T>(condition:)`, 🆕 `AddSwitch` (`SwitchBuilder`) y 🆕 `AddFanOutEdge<T>` (`targetSelector`) | ❌ |
-| 15 | `Tests/15_WorkflowsEvents.cs` | `15_workflows_events.ipynb` | `ExecutorCompletedEvent`, `WorkflowOutputEvent` y loop convergente (`Guesser` ↔ `Judge`) | ❌ |
-| 16 | `Tests/16_MultipleAgents.cs` | `16_multiple_agents.ipynb` | Coordinación manual de agentes en secuencia y en paralelo con `Task.WhenAll` | ✅ |
-| 17 | `Tests/17_AgentsInWorkflows.cs` | `17_agents_in_workflows.ipynb` | Resumen de `AgentWorkflowBuilder` + grafo manual con `BindAsExecutor` y enrutamiento condicional | ✅ |
-| **18** | `Tests/18_FoundryAgents.cs` | `18_foundry_agents.ipynb` | 🆕 `AIProjectClient.AsAIAgent`, `FoundryAITool` (Code Interpreter + Web Search), tools locales y `FoundryAgent` versionado | ✅ |
+| **09** | `Tests/09_FoundryAgents.cs` | `09_foundry_agents.ipynb` | 🏛️ **Introducción a Foundry Agent Service:** `EnsureFoundryAgent`, `GetExistingFoundryAgent` (sin recrear), sesiones y tools | ✅ (Foundry) |
+| **10** | `Tests/10_OrchestrationSequential.cs` | `10_orchestration_sequential.ipynb` | 🎼 `AgentWorkflowBuilder.BuildSequential` con agentes de Foundry Agent Service, streaming, `ForwardIncomingMessages = false` y pausa HITL | ✅ (Foundry) |
+| **11** | `Tests/11_OrchestrationConcurrent.cs` | `11_orchestration_concurrent.ipynb` | 🎼 `AgentWorkflowBuilder.BuildConcurrent` con agentes de Foundry Agent Service, agregador custom + síntesis LLM y streaming paralelo | ✅ (Foundry) |
+| **12** | `Tests/12_OrchestrationHandoff.cs` | `12_orchestration_handoff.ipynb` | 🎼 `AgentWorkflowBuilder.CreateHandoffBuilderWith` con agentes de Foundry Agent Service, `.WithHandoffs` restringidos y multi-turno | ✅ (Foundry) |
+| **13** | `Tests/13_OrchestrationGroupChat.cs` | `13_orchestration_groupchat.ipynb` | 🎼 `CreateGroupChatBuilderWith` con agentes de Foundry Agent Service, `RoundRobinGroupChatManager`, moderador LLM y junta técnica | ✅ (Foundry) |
+| 14 | `Tests/14_WorkflowsExecutors.cs` | `14_workflows_executors.ipynb` | `Executor<TIn, TOut>`, `[YieldsOutput]`, `WorkflowBuilder` y estado compartido | ❌ |
+| 15 | `Tests/15_WorkflowsEdges.cs` | `15_workflows_edges.ipynb` | `AddEdge`, `AddEdge<T>(condition:)`, `AddSwitch` (`SwitchBuilder`) y `AddFanOutEdge<T>` (`targetSelector`) | ❌ |
+| 16 | `Tests/16_WorkflowsEvents.cs` | `16_workflows_events.ipynb` | `ExecutorCompletedEvent`, `WorkflowOutputEvent` y loop convergente (`Guesser` ↔ `Judge`) | ❌ |
+| 17 | `Tests/17_MultipleAgents.cs` | `17_multiple_agents.ipynb` | Coordinación manual de agentes de Foundry Agent Service en secuencia y en paralelo con `Task.WhenAll` | ✅ (Foundry) |
+| 18 | `Tests/18_AgentsInWorkflows.cs` | `18_agents_in_workflows.ipynb` | Resumen de `AgentWorkflowBuilder` + grafo manual con `BindAsExecutor` y enrutamiento condicional con agentes de Foundry | ✅ (Foundry) |
 
 ---
 
@@ -135,44 +135,55 @@ dotnet test --logger "console;verbosity=detailed"
 | `Should_Chain_Multiple_Middleware` | Cadena de 3 middlewares en patrón cebolla |
 | `Should_Use_Middleware_To_Track_With_Metadata` | Captura metadatos del mensaje entrante |
 
-### Módulo 09 — Orchestration: Sequential (`Tests/09_OrchestrationSequential.cs`)
+### Módulo 09 — Introducción a Microsoft Foundry Agent Service y Gobernanza (`Tests/09_FoundryAgents.cs`)
 | Prueba | Descripción |
 |--------|-------------|
-| `Should_Run_Basic_Sequential_Pipeline_Analista_To_Writer` | Pipeline básico: `analista` → `writer` |
-| `Should_Stream_Three_Agent_Sequential_Pipeline_Analista_Writer_Editor` | Streaming en tiempo real: `analista` → `writer` → `editor` |
-| `Should_Chain_Only_Agent_Responses_In_Translation_Pipeline` | Cadena de traducción Español → Inglés → Francés donde cada agente solo ve al anterior |
-| `Should_Pause_Sequential_Pipeline_For_Human_In_The_Loop_Review` | Pausa el pipeline secuencial tras `writer` con `RequestInfoEvent` y continúa tras aprobar |
+| `Should_Run_Direct_Inference_With_Foundry_Client` | Inferencia directa con `AIProjectClient.AsAIAgent(model, ...)` |
+| `Should_Use_Foundry_BuiltIn_Tools` | Herramientas integradas de Foundry (`CreateCodeInterpreterTool`, `CreateWebSearchTool`) |
+| `Should_Use_Foundry_Agent_With_Local_Function_Tools` | Agente de Foundry combinado con función local C# (`ObtenerClima`) |
+| `Should_Create_And_Run_Versioned_Foundry_Agent` | Ejemplo sencillo 1: crea el agente en el laboratorio (`EnsureFoundryAgent`) y lo manda a llamar sin volverlo a crear (`GetExistingFoundryAgent`) |
+| `Should_Call_Second_Specialist_Agent_In_Foundry_Without_Recreating` | Ejemplo sencillo 2: registra un especialista (`foundry-arquitecto-ia`) y lo manda a llamar dos veces seguidas sin recrearlo |
+| `Should_Maintain_Multi_Turn_Session_With_Foundry_Agent` | Conversación multi-turno con sesión sobre `FoundryAgent` recuperado sin recrear |
+| `Should_Compare_Direct_Foundry_Client_And_Managed_Foundry_Agent` | Comparación lado a lado entre inferencia directa y agente gobernado en Foundry |
 
-### Módulo 10 — Orchestration: Concurrent (`Tests/10_OrchestrationConcurrent.cs`)
+### Módulo 10 — Orchestration: Sequential con Agentes de Foundry (`Tests/10_OrchestrationSequential.cs`)
 | Prueba | Descripción |
 |--------|-------------|
-| `Should_Run_Concurrent_FanOut_With_Three_Experts` | Fan-out paralelo con 3 expertos (`researcher`, `marketer`, `legal`) |
-| `Should_Consolidate_Concurrent_Results_With_Custom_Aggregator_LLM` | Agregador custom + síntesis ejecutiva con agente `summarizer` |
+| `Should_Run_Basic_Sequential_Pipeline_Analista_To_Writer` | Pipeline básico con agentes de Foundry: `analista` → `writer` |
+| `Should_Stream_Three_Agent_Sequential_Pipeline_Analista_Writer_Editor` | Streaming en tiempo real con agentes de Foundry: `analista` → `writer` → `editor` |
+| `Should_Chain_Only_Agent_Responses_In_Translation_Pipeline` | Cadena de traducción Español → Inglés → Francés donde cada agente solo ve al anterior |
+| `Should_Pause_Sequential_Pipeline_For_Human_In_The_Loop_Review` | Pausa el pipeline secuencial tras `writer-hitl` con `RequestInfoEvent` y continúa tras aprobar |
+
+### Módulo 11 — Orchestration: Concurrent con Agentes de Foundry (`Tests/11_OrchestrationConcurrent.cs`)
+| Prueba | Descripción |
+|--------|-------------|
+| `Should_Run_Concurrent_FanOut_With_Three_Experts` | Fan-out paralelo con 3 expertos en Foundry (`researcher`, `marketer`, `legal`) |
+| `Should_Consolidate_Concurrent_Results_With_Custom_Aggregator_LLM` | Agregador custom + síntesis ejecutiva con agente `summarizer` en Foundry |
 | `Should_Stream_Concurrent_Intermediate_Outputs` | Streaming concurrente agrupado por autor |
 
-### Módulo 11 — Orchestration: Handoff (`Tests/11_OrchestrationHandoff.cs`)
+### Módulo 12 — Orchestration: Handoff con Agentes de Foundry (`Tests/12_OrchestrationHandoff.cs`)
 | Prueba | Descripción |
 |--------|-------------|
-| `Should_Build_Handoff_Workflow_With_Restricted_Routes` | Configura rutas de handoff restringidas entre triaje y especialistas |
-| `Should_Run_Autonomous_Handoff_For_Order_Refund` | Handoff autónomo desde triaje hacia `refund_agent` |
+| `Should_Build_Handoff_Workflow_With_Restricted_Routes` | Configura rutas de handoff restringidas entre triaje y especialistas de Foundry |
+| `Should_Run_Autonomous_Handoff_For_Order_Refund` | Handoff autónomo desde `triage-agent` hacia `refund-agent` |
 | `Should_Handle_Multi_Turn_Customer_Support_With_Handoffs` | Simulación multi-turno cambiando de especialista según la consulta |
 
-### Módulo 12 — Orchestration: Group Chat (`Tests/12_OrchestrationGroupChat.cs`)
+### Módulo 13 — Orchestration: Group Chat con Agentes de Foundry (`Tests/13_OrchestrationGroupChat.cs`)
 | Prueba | Descripción |
 |--------|-------------|
 | `Should_Run_GroupChat_With_RoundRobin_Selector` | Group chat con `RoundRobinGroupChatManager` (`Researcher` ↔ `Writer`) |
 | `Should_Run_GroupChat_With_Content_Based_Selector` | Selector custom basado en el último autor (`ContentBasedGroupChatManager`) |
-| `Should_Run_GroupChat_With_LLM_Orchestrator_Agent` | Orquestador basado en agente LLM (`Orchestrator`) |
-| `Should_Run_Development_Team_Meeting_With_AI_TechLead_Moderator` | Junta técnica de 4 agentes (`Arquitecto`, `Desarrollador`, `DBA`, `ProjectManager`) moderada por `TechLead` |
+| `Should_Run_GroupChat_With_LLM_Orchestrator_Agent` | Orquestador basado en agente LLM (`Orchestrator`) en Foundry |
+| `Should_Run_Development_Team_Meeting_With_AI_TechLead_Moderator` | Junta técnica de 4 agentes (`Arquitecto`, `Desarrollador`, `DBA`, `ProjectManager`) moderada por `TechLead` en Foundry |
 
-### Módulo 13 — Workflows: Ejecutores (`Tests/13_WorkflowsExecutors.cs`)
+### Módulo 14 — Workflows: Ejecutores (`Tests/14_WorkflowsExecutors.cs`)
 | Prueba | Descripción |
 |--------|-------------|
 | `Should_Run_Sequential_Workflow_With_Two_Executors` | Pipeline secuencial de 2 ejecutores |
 | `Should_Run_Three_Executor_Pipeline` | Pipeline de 3 ejecutores encadenados |
 | `Should_Share_State_Between_Executors` | Estado compartido vía `QueueStateUpdateAsync` / `ReadStateAsync` |
 
-### Módulo 14 — Workflows: Edges Condicionales (`Tests/14_WorkflowsEdges.cs`)
+### Módulo 15 — Workflows: Edges Condicionales (`Tests/15_WorkflowsEdges.cs`)
 | Prueba | Descripción |
 |--------|-------------|
 | `Should_Route_Through_Direct_Edges` | Enrutamiento directo secuencial |
@@ -181,38 +192,26 @@ dotnet test --logger "console;verbosity=detailed"
 | `Should_Route_With_Switch_Case_Edge_Group` | Enrutamiento multi-rama con `AddSwitch` (`high`, `medium`, `default`) |
 | `Should_Fan_Out_With_Multi_Selection_Edge_Group` | Fan-out dinámico con `AddFanOutEdge<ContentMessage>` (`Logger`, `Notifier`, `Archiver`) |
 
-### Módulo 15 — Workflows: Eventos y Loops (`Tests/15_WorkflowsEvents.cs`)
+### Módulo 16 — Workflows: Eventos y Loops (`Tests/16_WorkflowsEvents.cs`)
 | Prueba | Descripción |
 |--------|-------------|
 | `Should_Capture_Executor_Completed_Events` | Captura eventos `ExecutorCompletedEvent` |
 | `Should_Capture_Workflow_Output_Event` | Captura el evento `WorkflowOutputEvent` |
 | `Should_Execute_Loop_Until_Number_Found` | Loop convergente de búsqueda binaria (`Guesser` ↔ `Judge`) |
 
-### Módulo 16 — Múltiples Agentes Coordinados Manualmente (`Tests/16_MultipleAgents.cs`)
+### Módulo 17 — Múltiples Agentes de Foundry Coordinados Manualmente (`Tests/17_MultipleAgents.cs`)
 | Prueba | Descripción |
 |--------|-------------|
-| `Should_Run_Writer_And_Critic_Sequentially` | Escritor genera, Crítico evalúa secuencialmente |
+| `Should_Run_Writer_And_Critic_Sequentially` | Escritor genera, Crítico evalúa secuencialmente (agentes en Foundry) |
 | `Should_Run_Three_Agent_Pipeline` | Pipeline manual: Redactor → Traductor → Resumidor |
 | `Should_Run_Multiple_Agents_On_Same_Input` | Fan-out paralelo con `Task.WhenAll` |
 
-### Módulo 17 — Agentes en Workflows (`Tests/17_AgentsInWorkflows.cs`)
+### Módulo 18 — Agentes de Foundry en Workflows (`Tests/18_AgentsInWorkflows.cs`)
 | Prueba | Descripción |
 |--------|-------------|
 | `Should_Run_Sequential_Agent_Workflow` | Pipeline secuencial con `AgentWorkflowBuilder.BuildSequential` |
 | `Should_Run_Concurrent_Agent_Workflow` | Agentes concurrentes con `AgentWorkflowBuilder.BuildConcurrent` |
 | `Should_Run_GroupChat_Agent_Workflow` | Group chat round-robin con `CreateGroupChatBuilderWith` |
 | `Should_Run_Agent_Workflow_With_Manual_Edges` | Grafo manual con `BindAsExecutor` + `AddEdge` |
-| `Should_Route_Conditionally_To_Negative_Agent` | Enrutamiento condicional con agentes AI |
-
-### Módulo 18 — Gobernanza de IA con Microsoft Foundry Agent Service (`Tests/18_FoundryAgents.cs`)
-| Prueba | Descripción |
-|--------|-------------|
-| `Should_Run_Direct_Inference_With_Foundry_Client` | Inferencia directa con `AIProjectClient.AsAIAgent(model, ...)` |
-| `Should_Use_Foundry_BuiltIn_Tools` | Herramientas integradas de Foundry (`CreateCodeInterpreterTool`, `CreateWebSearchTool`) |
-| `Should_Use_Foundry_Agent_With_Local_Function_Tools` | Agente de Foundry combinado con función local C# (`ObtenerClima`) |
-| `Should_Create_And_Run_Versioned_Foundry_Agent` | Crea el agente en el laboratorio (`EnsureFoundryAgent`) y lo manda a llamar sin volverlo a crear (`GetExistingFoundryAgent`) |
-| `Should_Maintain_Multi_Turn_Session_With_Foundry_Agent` | Conversación multi-turno con sesión sobre `FoundryAgent` recuperado sin recrear |
-| `Should_Compare_Direct_Foundry_Client_And_Managed_Foundry_Agent` | Comparación lado a lado entre inferencia directa y agente gobernado en Foundry |
-| `Should_Orchestrate_Sequential_Foundry_Agents_Without_Recreating` | Orquestación secuencial (`BuildSequential`) con agentes creados en el laboratorio y recuperados desde Foundry sin recrearlos |
-| `Should_Orchestrate_Concurrent_Governance_Committee_With_Foundry_Agents` | Comité de gobernanza concurrente (`BuildConcurrent`) con 3 agentes de Foundry Agent Service recuperados sin recrearlos |
+| `Should_Route_Conditionally_To_Negative_Agent` | Enrutamiento condicional con agentes de Foundry |
 

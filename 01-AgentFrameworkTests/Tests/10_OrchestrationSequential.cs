@@ -12,7 +12,7 @@ using Xunit.Abstractions;
 namespace AgentFrameworkTests.Tests;
 
 /// <summary>
-/// Módulo 09: Orchestration — Sequential (con Agentes Gobernados en Microsoft Foundry Agent Service).
+/// Módulo 10: Orchestration — Sequential (con Agentes Gobernados en Microsoft Foundry Agent Service).
 /// Demuestra el patrón de orquestación secuencial donde los agentes primero se crean/aseguran
 /// en Microsoft Foundry Agent Service dentro del mismo laboratorio y después se mandan a llamar
 /// (GetExistingFoundryAgent) sin volverlos a crear para ejecutarlos uno tras otro en un pipeline.
@@ -20,7 +20,7 @@ namespace AgentFrameworkTests.Tests;
 /// Escenario: Crear un anuncio publicitario para un producto (analista → writer → editor)
 /// y cadena de traducción (español → inglés → francés).
 /// </summary>
-public class _09_OrchestrationSequential
+public class _10_OrchestrationSequential
 {
     private readonly ITestOutputHelper _output;
 
@@ -31,7 +31,7 @@ public class _09_OrchestrationSequential
     private const string TraductorFrancesAgentName = "traductor-frances";
     private const string WriterHitlAgentName = "writer-hitl";
 
-    public _09_OrchestrationSequential(ITestOutputHelper output)
+    public _10_OrchestrationSequential(ITestOutputHelper output)
     {
         _output = output;
     }

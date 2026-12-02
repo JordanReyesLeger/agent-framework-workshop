@@ -8,7 +8,7 @@ Estrategia:
 Uso:
     python validate_all_notebooks.py
     python validate_all_notebooks.py --only 05_multimodal
-    python validate_all_notebooks.py --skip-llm   # solo módulos 13-15 (determinísticos)
+    python validate_all_notebooks.py --skip-llm   # solo módulos 14-16 (determinísticos)
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ NB_DIR = Path(__file__).parent / "notebooks"
 CELL_TIMEOUT = 300
 
 # Notebooks determinísticos (no requieren LLM)
-DETERMINISTIC = {"13_workflows_executors", "14_workflows_edges", "15_workflows_events"}
+DETERMINISTIC = {"14_workflows_executors", "15_workflows_edges", "16_workflows_events"}
 
 
 def validate_notebook(nb_path: Path) -> tuple[bool, str, float]:

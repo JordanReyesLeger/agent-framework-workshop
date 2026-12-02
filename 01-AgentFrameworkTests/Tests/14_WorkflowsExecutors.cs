@@ -89,11 +89,11 @@ internal sealed class StateReaderExecutor() : Executor<string>("StateReader")
 /// - WorkflowBuilder: construye el grafo de ejecutores conectados por edges
 /// - InProcessExecution.RunStreamingAsync: ejecuta el workflow y devuelve un StreamingRun
 /// </summary>
-public class _13_WorkflowsExecutors
+public class _14_WorkflowsExecutors
 {
     private readonly ITestOutputHelper _output;
 
-    public _13_WorkflowsExecutors(ITestOutputHelper output)
+    public _14_WorkflowsExecutors(ITestOutputHelper output)
     {
         _output = output;
     }

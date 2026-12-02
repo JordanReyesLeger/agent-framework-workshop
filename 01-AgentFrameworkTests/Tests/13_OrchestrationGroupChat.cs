@@ -11,7 +11,7 @@ using Xunit.Abstractions;
 namespace AgentFrameworkTests.Tests;
 
 /// <summary>
-/// Módulo 12: Orchestration — Group Chat (con Agentes Gobernados en Microsoft Foundry Agent Service).
+/// Módulo 13: Orchestration — Group Chat (con Agentes Gobernados en Microsoft Foundry Agent Service).
 /// Demuestra conversaciones grupales donde los agentes participantes y el moderador primero
 /// se crean/aseguran en Microsoft Foundry Agent Service dentro del mismo laboratorio y después
 /// se mandan a llamar (GetExistingFoundryAgent) sin volverlos a crear:
@@ -20,7 +20,7 @@ namespace AgentFrameworkTests.Tests;
 /// 3. Orquestador basado en agente LLM (LLMOrchestratorGroupChatManager)
 /// 4. Junta de equipo de desarrollo con moderador TechLead IA
 /// </summary>
-public class _12_OrchestrationGroupChat
+public class _13_OrchestrationGroupChat
 {
     private readonly ITestOutputHelper _output;
 
@@ -33,7 +33,7 @@ public class _12_OrchestrationGroupChat
     private const string PmAgentName = "ProjectManager";
     private const string TechLeadAgentName = "TechLead";
 
-    public _12_OrchestrationGroupChat(ITestOutputHelper output)
+    public _13_OrchestrationGroupChat(ITestOutputHelper output)
     {
         _output = output;
     }

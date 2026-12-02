@@ -9,16 +9,16 @@ using Xunit.Abstractions;
 namespace AgentFrameworkTests.Tests;
 
 /// <summary>
-/// Módulo 17: Agentes en Workflows (AgentWorkflowBuilder y WorkflowBuilder).
-/// Demuestra cómo usar AgentWorkflowBuilder y WorkflowBuilder para orquestar agentes AI
-/// dentro de workflows. A diferencia del Módulo 16 (coordinación manual con RunAsync),
+/// Módulo 18: Agentes de Foundry en Workflows (AgentWorkflowBuilder y WorkflowBuilder).
+/// Demuestra cómo usar AgentWorkflowBuilder y WorkflowBuilder para orquestar agentes de Foundry Agent Service
+/// dentro de workflows. A diferencia del Módulo 17 (coordinación manual con RunAsync),
 /// aquí los agentes se conectan como ejecutores del workflow framework.
 /// </summary>
-public class _17_AgentsInWorkflows
+public class _18_AgentsInWorkflows
 {
     private readonly ITestOutputHelper _output;
 
-    public _17_AgentsInWorkflows(ITestOutputHelper output)
+    public _18_AgentsInWorkflows(ITestOutputHelper output)
     {
         _output = output;
     }

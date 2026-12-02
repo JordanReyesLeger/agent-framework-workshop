@@ -132,11 +132,11 @@ internal sealed class JudgeNumberExecutor : Executor<int>
 ///   SendMessageAsync para enviar mensajes tipados entre ellos. El loop termina
 ///   cuando un ejecutor emite YieldOutputAsync en lugar de SendMessageAsync.
 /// </summary>
-public class _15_WorkflowsEvents
+public class _16_WorkflowsEvents
 {
     private readonly ITestOutputHelper _output;
 
-    public _15_WorkflowsEvents(ITestOutputHelper output)
+    public _16_WorkflowsEvents(ITestOutputHelper output)
     {
         _output = output;
     }

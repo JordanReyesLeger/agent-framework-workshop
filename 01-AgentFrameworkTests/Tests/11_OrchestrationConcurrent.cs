@@ -11,12 +11,12 @@ using Xunit.Abstractions;
 namespace AgentFrameworkTests.Tests;
 
 /// <summary>
-/// Módulo 10: Orchestration — Concurrent (con Agentes Gobernados en Microsoft Foundry Agent Service).
+/// Módulo 11: Orchestration — Concurrent (con Agentes Gobernados en Microsoft Foundry Agent Service).
 /// Demuestra el patrón fan-out / fan-in donde múltiples agentes expertos se crean/aseguran
 /// una sola vez en Microsoft Foundry Agent Service dentro del laboratorio y después se mandan
 /// a llamar (GetExistingFoundryAgent) sin volverlos a crear para procesar el mismo prompt en paralelo.
 /// </summary>
-public class _10_OrchestrationConcurrent
+public class _11_OrchestrationConcurrent
 {
     private readonly ITestOutputHelper _output;
 
@@ -25,7 +25,7 @@ public class _10_OrchestrationConcurrent
     private const string LegalAgentName = "legal";
     private const string SummarizerAgentName = "summarizer";
 
-    public _10_OrchestrationConcurrent(ITestOutputHelper output)
+    public _11_OrchestrationConcurrent(ITestOutputHelper output)
     {
         _output = output;
     }

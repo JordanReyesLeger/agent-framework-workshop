@@ -185,11 +185,11 @@ internal sealed class ArchiverTargetExecutor() : Executor<ContentMessage>("Archi
 /// - Switch-Case: AddSwitch(source, sb =&gt; sb.AddCase&lt;T&gt;(...).WithDefault(...)) — evaluación en orden con catch-all
 /// - Multi-Selection (Fan-Out): AddFanOutEdge&lt;T&gt;(source, targets, targetSelector) — activa un subconjunto dinámico de targets
 /// </summary>
-public class _14_WorkflowsEdges
+public class _15_WorkflowsEdges
 {
     private readonly ITestOutputHelper _output;
 
-    public _14_WorkflowsEdges(ITestOutputHelper output)
+    public _15_WorkflowsEdges(ITestOutputHelper output)
     {
         _output = output;
     }

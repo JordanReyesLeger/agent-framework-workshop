@@ -12,12 +12,12 @@ using Xunit.Abstractions;
 namespace AgentFrameworkTests.Tests;
 
 /// <summary>
-/// Módulo 11: Orchestration — Handoff (con Agentes Gobernados en Microsoft Foundry Agent Service).
+/// Módulo 12: Orchestration — Handoff (con Agentes Gobernados en Microsoft Foundry Agent Service).
 /// Demuestra la delegación dinámica de control entre un agente de triaje y agentes especialistas
 /// que primero se crean/aseguran en Microsoft Foundry Agent Service dentro del mismo laboratorio
 /// y después se mandan a llamar (GetExistingFoundryAgent) sin volverlos a crear.
 /// </summary>
-public class _11_OrchestrationHandoff
+public class _12_OrchestrationHandoff
 {
     private readonly ITestOutputHelper _output;
 
@@ -26,7 +26,7 @@ public class _11_OrchestrationHandoff
     private const string OrderAgentName = "order-agent";
     private const string ReturnAgentName = "return-agent";
 
-    public _11_OrchestrationHandoff(ITestOutputHelper output)
+    public _12_OrchestrationHandoff(ITestOutputHelper output)
     {
         _output = output;
     }

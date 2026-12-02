@@ -1,11 +1,9 @@
 using System.ComponentModel;
-using System.Text;
 using AgentFrameworkTests.Helpers;
 using Azure.AI.Projects;
 using Azure.AI.Projects.Agents;
 using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Foundry;
-using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 using OpenAI.Responses;
 using Xunit;
@@ -16,22 +14,21 @@ using Xunit.Abstractions;
 namespace AgentFrameworkTests.Tests;
 
 /// <summary>
-/// Módulo 18 (Bloque de Gobernanza de IA): Agentes Empresariales con Microsoft Foundry Agent Service.
-/// Demuestra el ciclo completo de Gobernanza de IA en Microsoft Foundry:
+/// Módulo 09: Introducción a Microsoft Foundry Agent Service y Gobernanza de IA.
+/// Este módulo es el puente entre los fundamentos de un agente individual (Módulos 00→08)
+/// y las orquestaciones multi-agente (Módulos 10→18):
 /// 1. Inferencia directa con AIProjectClient.AsAIAgent(model, ...) y herramientas hospedadas/locales
-/// 2. Crear/registrar un agente versionado con razonamiento (gpt-5.4) en Foundry Agent Service en el mismo laboratorio
-/// 3. Mandar a llamar el agente registrado desde Foundry (GetAgent -> AsAIAgent) SIN volverlo a crear
-/// 4. Orquestar múltiples agentes gobernados en Foundry Agent Service (Sequential y Concurrent) recuperándolos sin recrearlos
+/// 2. Cómo crear/registrar agentes versionados con razonamiento (gpt-5.4) en Foundry Agent Service en el mismo laboratorio
+/// 3. Ejemplos sencillos de cómo mandar a llamar a esos agentes existentes desde Foundry SIN volverlos a crear
+/// 4. Sesiones multi-turno y comparación entre inferencia directa y agentes gobernados en Agent Service
 /// </summary>
-public class _18_FoundryAgents
+public class _09_FoundryAgents
 {
     private readonly ITestOutputHelper _output;
 
-    private const string InvestigadorAgentName = "foundry-investigador";
-    private const string RedactorAgentName = "foundry-redactor";
-    private const string RevisorGobernanzaAgentName = "foundry-revisor-gob";
+    private const string ArquitectoFoundryAgentName = "foundry-arquitecto-ia";
 
-    public _18_FoundryAgents(ITestOutputHelper output)
+    public _09_FoundryAgents(ITestOutputHelper output)
     {
         _output = output;
     }
@@ -69,34 +66,16 @@ public class _18_FoundryAgents
     }
 
     /// <summary>
-    /// Paso 1 del laboratorio: Crea/asegura en Microsoft Foundry Agent Service el comité de agentes
-    /// gobernados que se mandarán a llamar y orquestarán sin recrearlos.
+    /// Paso 1 del laboratorio: Crea/asegura un segundo agente especialista en Microsoft Foundry Agent Service.
     /// </summary>
-    private static (ProjectsAgentVersion Investigador, ProjectsAgentVersion Redactor, ProjectsAgentVersion Revisor)
-        EnsureLabGovernanceCommitteeCreatedInFoundry()
+    private static ProjectsAgentVersion EnsureLabArchitectAgentCreatedInFoundry()
     {
-        var inv = TestConfiguration.EnsureFoundryAgent(
-            agentName: InvestigadorAgentName,
-            description: "Especialista en arquitectura técnica de Microsoft Foundry y Agent Service",
+        return TestConfiguration.EnsureFoundryAgent(
+            agentName: ArquitectoFoundryAgentName,
+            description: "Arquitecto de soluciones de IA gobernado en Microsoft Foundry Agent Service",
             instructions:
-                "Eres un arquitecto especialista en Microsoft Foundry Agent Service. " +
-                "Extrae 3 puntos técnicos clave sobre el tema solicitado en español (máximo 3 oraciones).");
-
-        var red = TestConfiguration.EnsureFoundryAgent(
-            agentName: RedactorAgentName,
-            description: "Redactor ejecutivo de propuestas de IA empresarial",
-            instructions:
-                "Eres un redactor ejecutivo de Microsoft. Sintetiza los puntos recibidos en una propuesta " +
-                "ejecutiva persuasiva de 2-3 oraciones en español enfocada en valor de negocio y gobernanza.");
-
-        var rev = TestConfiguration.EnsureFoundryAgent(
-            agentName: RevisorGobernanzaAgentName,
-            description: "Auditor de Gobernanza de IA, seguridad RBAC y cumplimiento responsable",
-            instructions:
-                "Eres un oficial de Gobernanza de IA (Responsible AI & Security). Evalúa el tema indicando " +
-                "controles de versionado, RBAC (Entra ID) y trazabilidad en Microsoft Foundry en 2-3 oraciones en español.");
-
-        return (inv, red, rev);
+                "Eres un Arquitecto de Soluciones de IA en Microsoft. " +
+                "Recomienda buenas prácticas de gobernanza, seguridad RBAC y versionado de agentes en español en 2 oraciones.");
     }
 
     // ---------- Pruebas ----------
@@ -182,9 +161,9 @@ public class _18_FoundryAgents
     }
 
     /// <summary>
-    /// 2️⃣ y 2.1️⃣ Gobernanza de IA: Crear el agente en el mismo laboratorio en Foundry Agent Service
-    /// y después mandarlo a llamar por nombre SIN volverlo a crear, comprobando que el ID y la versión
-    /// recuperados desde Foundry coinciden exactamente con el agente registrado.
+    /// 2️⃣ Ejemplo sencillo 1 (Gobernanza en Agent Service):
+    /// Crear el agente en el mismo laboratorio en Foundry Agent Service y después mandarlo a llamar
+    /// por nombre SIN volverlo a crear, comprobando que el ID y la versión recuperados desde Foundry coinciden.
     /// </summary>
     [Fact]
     public async Task Should_Create_And_Run_Versioned_Foundry_Agent()
@@ -213,6 +192,38 @@ public class _18_FoundryAgents
         Assert.False(string.IsNullOrWhiteSpace(response.Text));
 
         _output.WriteLine($"\n🤖 [{foundryAgent.Name} v{fetchedVersion.Version}]: {response.Text}");
+    }
+
+    /// <summary>
+    /// 2.1️⃣ Ejemplo sencillo 2 (Llamar a un segundo agente especialista en Foundry sin recrearlo):
+    /// Registra un agente especialista (foundry-arquitecto-ia) en el laboratorio y luego lo manda a llamar
+    /// dos veces seguidas recuperándolo desde Foundry Agent Service sin crear versiones nuevas.
+    /// </summary>
+    [Fact]
+    public async Task Should_Call_Second_Specialist_Agent_In_Foundry_Without_Recreating()
+    {
+        // Paso 1: Asegurar el agente especialista en el laboratorio
+        ProjectsAgentVersion createdVersion = EnsureLabArchitectAgentCreatedInFoundry();
+        _output.WriteLine($"🏛️ [Paso 1 · Especialista en Foundry]: '{createdVersion.Name}' v{createdVersion.Version}");
+
+        // Paso 2: Primera llamada recuperándolo de Foundry sin volverlo a crear
+        FoundryAgent call1Agent = TestConfiguration.GetExistingFoundryAgent(ArquitectoFoundryAgentName);
+        AgentSession session1 = await call1Agent.CreateSessionAsync();
+        AgentResponse resp1 = await call1Agent.RunAsync("¿Qué ventaja tiene versionar un agente en Foundry?", session1);
+
+        // Paso 3: Segunda llamada independiente recuperándolo de nuevo desde Foundry sin volverlo a crear
+        FoundryAgent call2Agent = TestConfiguration.GetExistingFoundryAgent(ArquitectoFoundryAgentName);
+        ProjectsAgentRecord recordAfter = TestConfiguration.GetExistingFoundryAgentRecord(ArquitectoFoundryAgentName);
+        Assert.Equal(createdVersion.Version, recordAfter.GetLatestVersion().Version);
+
+        AgentSession session2 = await call2Agent.CreateSessionAsync();
+        AgentResponse resp2 = await call2Agent.RunAsync("¿Qué rol RBAC necesita un desarrollador para usar Foundry Agent Service?", session2);
+
+        Assert.False(string.IsNullOrWhiteSpace(resp1.Text));
+        Assert.False(string.IsNullOrWhiteSpace(resp2.Text));
+
+        _output.WriteLine($"\n🤖 [Llamada 1 → {call1Agent.Name} v{createdVersion.Version}]: {resp1.Text}");
+        _output.WriteLine($"\n🤖 [Llamada 2 → {call2Agent.Name} v{createdVersion.Version} (sin recrear)]: {resp2.Text}");
     }
 
     /// <summary>
@@ -284,131 +295,6 @@ public class _18_FoundryAgents
         _output.WriteLine("📊 Comparación lado a lado:\n");
         _output.WriteLine($"🔧 Inferencia directa (local):\n   {r1.Text}\n");
         _output.WriteLine($"☁️  FoundryAgent (gobernado en Agent Service v{createdVersion.Version}):\n   {r2.Text}");
-    }
-
-    /// <summary>
-    /// 4️⃣ Orquestación Secuencial (Sequential) de agentes gobernados en Microsoft Foundry Agent Service:
-    /// Primero se aseguran en el laboratorio (foundry-investigador y foundry-redactor), luego se mandan a llamar
-    /// desde Foundry sin recrearlos y se conectan en un pipeline secuencial con AgentWorkflowBuilder.BuildSequential.
-    /// </summary>
-    [Fact]
-    public async Task Should_Orchestrate_Sequential_Foundry_Agents_Without_Recreating()
-    {
-        // Paso 1: Asegurar que los agentes existan en Foundry Agent Service dentro de este laboratorio
-        var (invVersion, redVersion, _) = EnsureLabGovernanceCommitteeCreatedInFoundry();
-        _output.WriteLine($"🏛️ Agentes en Foundry Agent Service: {invVersion.Name} (v{invVersion.Version}), {redVersion.Name} (v{redVersion.Version})");
-
-        // Paso 2: Mandar a llamar a esos agentes desde Foundry SIN volverlos a crear
-        FoundryAgent investigador = TestConfiguration.GetExistingFoundryAgent(InvestigadorAgentName);
-        FoundryAgent redactor = TestConfiguration.GetExistingFoundryAgent(RedactorAgentName);
-
-        Assert.Equal(invVersion.Version, TestConfiguration.GetExistingFoundryAgentRecord(InvestigadorAgentName).GetLatestVersion().Version);
-        Assert.Equal(redVersion.Version, TestConfiguration.GetExistingFoundryAgentRecord(RedactorAgentName).GetLatestVersion().Version);
-
-        // Paso 3: Orquestar los agentes gobernados de Foundry en un pipeline secuencial
-        Workflow workflow = AgentWorkflowBuilder.BuildSequential(investigador, redactor);
-
-        var input = new List<ChatMessage>
-        {
-            new(ChatRole.User, "Diseña una estrategia de adopción de agentes de IA con control de versiones y RBAC en banca.")
-        };
-
-        await using StreamingRun run = await InProcessExecution.RunStreamingAsync(workflow, input);
-        await run.TrySendMessageAsync(new TurnToken(emitEvents: true));
-
-        var byAuthor = new Dictionary<string, StringBuilder>();
-        await foreach (WorkflowEvent evt in run.WatchStreamAsync())
-        {
-            if (evt is AgentResponseUpdateEvent updateEvt)
-            {
-                if (!string.IsNullOrEmpty(updateEvt.Update?.Text))
-                {
-                    string author = updateEvt.Update.AuthorName ?? updateEvt.ExecutorId;
-                    if (!byAuthor.TryGetValue(author, out var sb))
-                    {
-                        sb = new StringBuilder();
-                        byAuthor[author] = sb;
-                    }
-                    sb.Append(updateEvt.Update.Text);
-                }
-            }
-            else if (evt is WorkflowOutputEvent)
-            {
-                break;
-            }
-        }
-
-        Assert.True(byAuthor.Count >= 2, $"Debieron participar ambos agentes gobernados de Foundry, participaron {byAuthor.Count}.");
-        foreach (var (author, text) in byAuthor)
-        {
-            _output.WriteLine($"\n🤖 [{author} (Foundry Agent Service)]:\n{text}");
-        }
-
-        _output.WriteLine("\n✅ Orquestación secuencial con agentes de Foundry Agent Service (sin recrearlos) completada.");
-    }
-
-    /// <summary>
-    /// 5️⃣ Orquestación Concurrente (Comité de Gobernanza) con agentes gobernados en Microsoft Foundry Agent Service:
-    /// Los 3 agentes registrados en Foundry (investigador, redactor y revisor de gobernanza) se recuperan
-    /// sin volverlos a crear y evalúan en paralelo una propuesta empresarial con AgentWorkflowBuilder.BuildConcurrent.
-    /// </summary>
-    [Fact]
-    public async Task Should_Orchestrate_Concurrent_Governance_Committee_With_Foundry_Agents()
-    {
-        // Paso 1: Asegurar que los 3 agentes del comité existan en Foundry Agent Service
-        var (invVersion, redVersion, revVersion) = EnsureLabGovernanceCommitteeCreatedInFoundry();
-
-        // Paso 2: Mandar a llamar a los 3 agentes existentes desde Foundry SIN volverlos a crear
-        FoundryAgent investigador = TestConfiguration.GetExistingFoundryAgent(InvestigadorAgentName);
-        FoundryAgent redactor = TestConfiguration.GetExistingFoundryAgent(RedactorAgentName);
-        FoundryAgent revisorGob = TestConfiguration.GetExistingFoundryAgent(RevisorGobernanzaAgentName);
-
-        Assert.Equal(invVersion.Version, TestConfiguration.GetExistingFoundryAgentRecord(InvestigadorAgentName).GetLatestVersion().Version);
-        Assert.Equal(redVersion.Version, TestConfiguration.GetExistingFoundryAgentRecord(RedactorAgentName).GetLatestVersion().Version);
-        Assert.Equal(revVersion.Version, TestConfiguration.GetExistingFoundryAgentRecord(RevisorGobernanzaAgentName).GetLatestVersion().Version);
-
-        // Paso 3: Orquestar en paralelo (Fan-Out / Fan-In) a los 3 agentes de Foundry Agent Service
-        Workflow workflow = AgentWorkflowBuilder.BuildConcurrent([investigador, redactor, revisorGob]);
-
-        var input = new List<ChatMessage>
-        {
-            new(ChatRole.User, "Evaluar el despliegue de un asistente financiero multi-agente en producción sobre Microsoft Foundry.")
-        };
-
-        await using StreamingRun run = await InProcessExecution.RunStreamingAsync(workflow, input);
-        await run.TrySendMessageAsync(new TurnToken(emitEvents: true));
-
-        List<ChatMessage>? finalMessages = null;
-        await foreach (WorkflowEvent evt in run.WatchStreamAsync())
-        {
-            if (evt is AgentResponseUpdateEvent or AgentResponseEvent)
-            {
-                continue;
-            }
-            if (evt is WorkflowOutputEvent outputEvt)
-            {
-                var msgs = outputEvt.As<List<ChatMessage>>();
-                if (msgs is not null)
-                {
-                    finalMessages = msgs;
-                }
-            }
-        }
-
-        Assert.NotNull(finalMessages);
-        var assistantMessages = finalMessages!
-            .Where(m => m.Role == ChatRole.Assistant && !string.IsNullOrWhiteSpace(m.Text))
-            .ToList();
-
-        Assert.Equal(3, assistantMessages.Count);
-
-        _output.WriteLine("🏛️ ===== Comité de Gobernanza en Microsoft Foundry Agent Service =====");
-        foreach (var msg in assistantMessages)
-        {
-            _output.WriteLine($"\n🤖 [{msg.AuthorName}]:\n{msg.Text}");
-        }
-
-        _output.WriteLine("\n✅ Comité concurrente de 3 agentes gobernados en Foundry completado sin recrear agentes.");
     }
 }
 
