@@ -367,4 +367,169 @@ public class _06_ConversationsSessions
         _output.WriteLine($"\n📊 Mensajes activos finales: {finalMessages} (sin compactación serían {uncompactedTotal})");
         _output.WriteLine("✅ PipelineCompactionStrategy mantuvo el historial dentro del presupuesto.");
     }
+
+    // ---------- 7️⃣ Chat Completions API vs Responses API ----------
+
+    /// <summary>
+    /// 7a️⃣ Comparación de estado de sesión: Chat Completions API (Stateless en servidor, historial 100% en cliente)
+    /// vs Responses API (Stateful en servidor con previous_response_id / conversationId).
+    /// </summary>
+    [Fact]
+    public async Task Should_Compare_ChatCompletions_Vs_ResponsesApi_Session_State()
+    {
+        // 1. Agente sobre Chat Completions API clásica (/chat/completions)
+        AIAgent agentChatCompletions = TestConfiguration
+            .CreateChatCompletionsClient()
+            .AsAIAgent(
+                name: "AgenteChatCompletions",
+                instructions: "Eres un asistente conciso. Recuerda los datos del usuario y responde en 1 oración.");
+
+        // 2. Agente sobre Responses API (/responses con store=true por defecto)
+        AIAgent agentResponsesApi = TestConfiguration
+            .CreateReasoningChatClient(storedOutputEnabled: true)
+            .AsAIAgent(
+                name: "AgenteResponsesApi",
+                instructions: "Eres un asistente conciso. Recuerda los datos del usuario y responde en 1 oración.");
+
+        AgentSession sessionCC = await agentChatCompletions.CreateSessionAsync();
+        AgentSession sessionResp = await agentResponsesApi.CreateSessionAsync();
+
+        // Turno 1 en ambos agentes
+        await agentChatCompletions.RunAsync("Mi proyecto asignado es ALFA-900.", sessionCC);
+        await agentResponsesApi.RunAsync("Mi proyecto asignado es ALFA-900.", sessionResp);
+
+        // Turno 2 en ambos agentes (ambos recuerdan el turno anterior, pero por mecanismos distintos)
+        AgentResponse rCC = await agentChatCompletions.RunAsync("¿Cuál es mi proyecto asignado?", sessionCC);
+        AgentResponse rResp = await agentResponsesApi.RunAsync("¿Cuál es mi proyecto asignado?", sessionResp);
+
+        Assert.Contains("ALFA-900", rCC.Text ?? "", StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ALFA-900", rResp.Text ?? "", StringComparison.OrdinalIgnoreCase);
+
+        // Inspeccionar cómo se serializa cada sesión
+        string jsonCC = (await agentChatCompletions.SerializeSessionAsync(sessionCC)).GetRawText();
+        string jsonResp = (await agentResponsesApi.SerializeSessionAsync(sessionResp)).GetRawText();
+
+        _output.WriteLine("📊 Comparación de estado de sesión: Chat Completions vs Responses API\n");
+        _output.WriteLine($"🔹 [Chat Completions API] Respuesta Turno 2: {rCC.Text}");
+        _output.WriteLine($"   Sesión serializada ({jsonCC.Length} chars, guarda todos los mensajes en local):\n   {jsonCC[..Math.Min(260, jsonCC.Length)]}...\n");
+        _output.WriteLine($"⚡ [Responses API (store=true)] Respuesta Turno 2: {rResp.Text}");
+        _output.WriteLine($"   Sesión serializada ({jsonResp.Length} chars, encadena con previous_response_id / resp_...):\n   {jsonResp[..Math.Min(260, jsonResp.Length)]}...");
+
+        Assert.Contains("resp_", jsonResp, StringComparison.OrdinalIgnoreCase);
+        _output.WriteLine("\n✅ Chat Completions reenvía el historial desde el cliente; Responses API encadena el estado con resp_... en el servidor.");
+    }
+
+    /// <summary>
+    /// 7b️⃣ Comparación de Razonamiento (gpt-5.4): Responses API expone el resumen de pensamiento
+    /// (TextReasoningContent), mientras que Chat Completions API solo devuelve el texto final (TextContent).
+    /// </summary>
+    [Fact]
+    public async Task Should_Compare_ChatCompletions_Vs_ResponsesApi_Reasoning_Output()
+    {
+        const string acertijo =
+            "Si 3 servidores procesan 3 lotes en 3 minutos, ¿cuántos minutos tardan 100 servidores en procesar 100 lotes al mismo ritmo? Responde en 1 oración.";
+
+        // 1. Responses API con resumen de razonamiento detallado
+        AIAgent agentResponses = TestConfiguration
+            .CreateReasoningChatClient(
+                effort: OpenAI.Responses.ResponseReasoningEffortLevel.Low,
+                summary: OpenAI.Responses.ResponseReasoningSummaryVerbosity.Detailed)
+            .AsAIAgent(name: "AgenteResponses", instructions: "Resuelve el problema con precisión en español.");
+
+        // 2. Chat Completions API clásica sobre el mismo modelo gpt-5.4
+        AIAgent agentChatCompletions = TestConfiguration
+            .CreateChatCompletionsClient()
+            .AsAIAgent(name: "AgenteChatCompletions", instructions: "Resuelve el problema con precisión en español.");
+
+        AgentResponse respResponses = await agentResponses.RunAsync(acertijo);
+        AgentResponse respChatCompletions = await agentChatCompletions.RunAsync(acertijo);
+
+        var reasoningBlocksResponses = respResponses.Messages
+            .SelectMany(m => m.Contents)
+            .OfType<TextReasoningContent>()
+            .ToList();
+
+        var reasoningBlocksCC = respChatCompletions.Messages
+            .SelectMany(m => m.Contents)
+            .OfType<TextReasoningContent>()
+            .ToList();
+
+        _output.WriteLine("🧠 Comparación de Razonamiento: Responses API vs Chat Completions API\n");
+        _output.WriteLine($"⚡ [Responses API]:");
+        _output.WriteLine($"   Bloques TextReasoningContent: {reasoningBlocksResponses.Count}");
+        if (reasoningBlocksResponses.Count > 0)
+        {
+            string pensamiento = string.Join(" ", reasoningBlocksResponses.Select(r => r.Text));
+            _output.WriteLine($"   💭 Resumen de razonamiento: {pensamiento[..Math.Min(220, pensamiento.Length)]}...");
+        }
+        _output.WriteLine($"   💬 Respuesta final: {respResponses.Text}\n");
+
+        _output.WriteLine($"🔹 [Chat Completions API]:");
+        _output.WriteLine($"   Bloques TextReasoningContent: {reasoningBlocksCC.Count} (Chat Completions no expone el resumen de razonamiento)");
+        _output.WriteLine($"   💬 Respuesta final: {respChatCompletions.Text}");
+
+        Assert.NotEmpty(reasoningBlocksResponses);
+        Assert.Empty(reasoningBlocksCC);
+        Assert.False(string.IsNullOrWhiteSpace(respResponses.Text));
+        Assert.False(string.IsNullOrWhiteSpace(respChatCompletions.Text));
+    }
+
+    /// <summary>
+    /// 7c️⃣ Comparación de Compactación Local: Chat Completions API vs Responses API con storedOutputEnabled = false.
+    /// Demuestra cómo aplicar la misma estrategia SlidingWindowCompactionStrategy en ambas APIs.
+    /// </summary>
+    [Fact]
+    public async Task Should_Compare_Local_Compaction_In_ChatCompletions_And_ResponsesApi()
+    {
+        static (AIAgent Agent, InMemoryChatHistoryProvider History) BuildCompactedAgent(IChatClient client, string name)
+        {
+            var strategy = new SlidingWindowCompactionStrategy(
+                trigger: CompactionTriggers.TurnsExceed(1),
+                minimumPreservedTurns: 1);
+
+            var history = new InMemoryChatHistoryProvider(new InMemoryChatHistoryProviderOptions
+            {
+                ChatReducer = strategy.AsChatReducer()
+            });
+
+            var agent = client.AsAIAgent(new ChatClientAgentOptions
+            {
+                Name = name,
+                ChatOptions = new ChatOptions
+                {
+                    Instructions = "Responde en 1 oración breve. Si no recuerdas un dato previo, di 'No tengo esa información'."
+                },
+                ChatHistoryProvider = history
+            });
+
+            return (agent, history);
+        }
+
+        // Chat Completions es stateless por naturaleza; en Responses API pasamos storedOutputEnabled: false
+        var (agentCC, historyCC) = BuildCompactedAgent(
+            TestConfiguration.CreateChatCompletionsClient(), "CompactedChatCompletions");
+        var (agentResp, historyResp) = BuildCompactedAgent(
+            TestConfiguration.CreateReasoningChatClient(storedOutputEnabled: false), "CompactedResponsesStateless");
+
+        AgentSession sCC = await agentCC.CreateSessionAsync();
+        AgentSession sResp = await agentResp.CreateSessionAsync();
+
+        foreach (string dato in new[] { "Mi proyecto es Orion.", "Mi lenguaje es C#.", "Mi región es East US 2." })
+        {
+            await agentCC.RunAsync(dato, sCC);
+            await agentResp.RunAsync(dato, sResp);
+        }
+
+        int countCC = historyCC.GetMessages(sCC).Count;
+        int countResp = historyResp.GetMessages(sResp).Count;
+        const int uncompactedTotal = 6; // 3 turnos * 2 mensajes (user + assistant)
+
+        _output.WriteLine($"📉 Mensajes retenidos en Chat Completions tras 3 turnos (sin compactar serían {uncompactedTotal}): {countCC}");
+        _output.WriteLine($"📉 Mensajes retenidos en Responses API (store=false) tras 3 turnos (sin compactar serían {uncompactedTotal}): {countResp}");
+
+        Assert.True(countCC < uncompactedTotal, $"Chat Completions debía compactar por debajo de {uncompactedTotal}, tenía {countCC}.");
+        Assert.True(countResp < uncompactedTotal, $"Responses API (store=false) debía compactar por debajo de {uncompactedTotal}, tenía {countResp}.");
+        Assert.Equal(countCC, countResp);
+        _output.WriteLine("\n✅ Ambas APIs soportan compactación local idéntica cuando Responses API se configura con storedOutputEnabled = false.");
+    }
 }

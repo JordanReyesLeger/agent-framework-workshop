@@ -123,6 +123,9 @@ dotnet test --logger "console;verbosity=detailed"
 | `Should_Compact_History_With_SlidingWindowStrategy` | Compacta historial con ventana deslizante (`SlidingWindowCompactionStrategy`) |
 | `Should_Compact_History_With_SummarizationStrategy` | Resume turnos antiguos con LLM (`SummarizationCompactionStrategy`) |
 | `Should_Compact_History_With_PipelineStrategy` | Pipeline compuesto (`ToolResult` → `Summarization` → `SlidingWindow`) |
+| `Should_Compare_ChatCompletions_Vs_ResponsesApi_Session_State` | Compara el estado de sesión entre Chat Completions (stateless local) y Responses API (`resp_...` en servidor) |
+| `Should_Compare_ChatCompletions_Vs_ResponsesApi_Reasoning_Output` | Demuestra que Responses API expone `TextReasoningContent` (`gpt-5.4`) mientras Chat Completions solo devuelve `TextContent` |
+| `Should_Compare_Local_Compaction_In_ChatCompletions_And_ResponsesApi` | Compara compactación local en Chat Completions vs Responses API con `storedOutputEnabled = false` |
 
 ### Módulo 07 — Proveedores de Contexto (`Tests/07_ContextProviders.cs`)
 | Prueba | Descripción |

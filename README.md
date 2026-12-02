@@ -12,11 +12,11 @@
 
 ![Duración](https://img.shields.io/badge/Duración-3%20h-success)
 ![Módulos](https://img.shields.io/badge/Módulos-19%20(00→18)-blue)
-![Pruebas](https://img.shields.io/badge/Pruebas%20xUnit-70%20ejecutables-brightgreen)
+![Pruebas](https://img.shields.io/badge/Pruebas%20xUnit-73%20ejecutables-brightgreen)
 ![Método](https://img.shields.io/badge/Método-Código%20ejecutable%20%2B%20Copilot-black)
 ![Idioma](https://img.shields.io/badge/Idioma-Español-yellow)
 
-**Este repositorio contiene 19 módulos progresivos y 70 pruebas funcionales en C# (más 19 Jupyter Notebooks idénticos en Python). Tu trabajo: conectarlo a tu proyecto de Microsoft Foundry, ejecutar cada módulo, entender la arquitectura y extenderlo con GitHub Copilot.**
+**Este repositorio contiene 19 módulos progresivos y 73 pruebas funcionales en C# (más 19 Jupyter Notebooks idénticos en Python). Tu trabajo: conectarlo a tu proyecto de Microsoft Foundry, ejecutar cada módulo, entender la arquitectura y extenderlo con GitHub Copilot.**
 
 </div>
 
@@ -438,7 +438,7 @@ var historyProvider = new InMemoryChatHistoryProvider(new InMemoryChatHistoryPro
 
 | Módulo | Archivo | Pruebas incluidas | Comando para correrlo |
 |---|---|---|---|
-| **06** | `06_ConversationsSessions.cs` | • `Should_Not_Remember_Without_Session`<br/>• `Should_Maintain_Conversation_Context_With_Session`<br/>• `Should_Use_StateBag_For_Custom_Session_State`<br/>• `Should_Store_History_With_InMemoryChatHistoryProvider`<br/>• `Should_Serialize_And_Deserialize_Session`<br/>• `Should_Compact_History_With_SlidingWindowStrategy`<br/>• `Should_Compact_History_With_SummarizationStrategy`<br/>• `Should_Compact_History_With_PipelineStrategy` | `dotnet test --filter "FullyQualifiedName~_06_"` |
+| **06** | `06_ConversationsSessions.cs` | • `Should_Not_Remember_Without_Session`<br/>• `Should_Maintain_Conversation_Context_With_Session`<br/>• `Should_Use_StateBag_For_Custom_Session_State`<br/>• `Should_Store_History_With_InMemoryChatHistoryProvider`<br/>• `Should_Serialize_And_Deserialize_Session`<br/>• `Should_Compact_History_With_SlidingWindowStrategy`<br/>• `Should_Compact_History_With_SummarizationStrategy`<br/>• `Should_Compact_History_With_PipelineStrategy`<br/>• 🆕 `Should_Compare_ChatCompletions_Vs_ResponsesApi_Session_State`<br/>• 🆕 `Should_Compare_ChatCompletions_Vs_ResponsesApi_Reasoning_Output`<br/>• 🆕 `Should_Compare_Local_Compaction_In_ChatCompletions_And_ResponsesApi` | `dotnet test --filter "FullyQualifiedName~_06_"` |
 | **07** | `07_ContextProviders.cs` | • `Should_Inject_System_Info_Via_Context_Provider`<br/>• `Should_Combine_Multiple_Context_Providers`<br/>• `Should_Track_Session_State_In_Provider` | `dotnet test --filter "FullyQualifiedName~_07_"` |
 | **08** | `08_AgentPipelineMiddleware.cs` | • `Should_Execute_Middleware_Before_And_After`<br/>• `Should_Chain_Multiple_Middleware`<br/>• `Should_Use_Middleware_To_Track_With_Metadata` | `dotnet test --filter "FullyQualifiedName~_08_"` |
 

@@ -30,7 +30,7 @@ try:
 except ImportError:  # pragma: no cover
     pass
 
-from agent_framework.openai import OpenAIChatClient
+from agent_framework.openai import OpenAIChatClient, OpenAIChatCompletionClient
 
 
 @lru_cache(maxsize=1)
@@ -143,9 +143,9 @@ def create_chat_client() -> OpenAIChatClient:
             base_url=base_url,
         )
 
-    # Sin API key → AzureCliCredential (requiere `az login`)
+    # Sin API key → DefaultAzureCredential asíncrono (requiere `az login`)
     try:
-        from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+        from azure.identity.aio import DefaultAzureCredential, get_bearer_token_provider
     except ImportError as e:  # pragma: no cover
         raise RuntimeError(
             "No hay AZURE_OPENAI_API_KEY definido y `azure-identity` no está instalado. "
@@ -157,6 +157,42 @@ def create_chat_client() -> OpenAIChatClient:
     )
 
     return OpenAIChatClient(
+        model=get_deployment_name(),
+        api_key=token_provider,
+        base_url=base_url,
+    )
+
+
+def create_chat_completions_client() -> OpenAIChatCompletionClient:
+    """Crea un `OpenAIChatCompletionClient` clásico basado en la API de **Chat Completions**
+    (`/openai/v1/chat/completions`), a diferencia de `create_chat_client()` que usa la
+    **Responses API** (`/openai/v1/responses`).
+
+    Útil en el Módulo 06 para comparar lado a lado:
+    - **Chat Completions API**: stateless en el servidor (el cliente reenvía todo el historial local;
+      no expone bloques de resumen de razonamiento `reasoning`).
+    - **Responses API** (`create_chat_client()`): stateful opcional en el servidor (`previous_response_id` /
+      `service_session_id`), caché automático de tokens y soporte de resumen de razonamiento (`gpt-5.4`).
+    """
+    endpoint = get_endpoint().rstrip("/")
+    endpoint = endpoint.replace(".cognitiveservices.azure.com", ".openai.azure.com")
+    base_url = f"{endpoint}/openai/v1/"
+    api_key = get_api_key()
+
+    if api_key:
+        return OpenAIChatCompletionClient(
+            model=get_deployment_name(),
+            api_key=api_key,
+            base_url=base_url,
+        )
+
+    from azure.identity.aio import DefaultAzureCredential, get_bearer_token_provider
+
+    token_provider = get_bearer_token_provider(
+        DefaultAzureCredential(), "https://cognitiveservices.azure.com/.default"
+    )
+
+    return OpenAIChatCompletionClient(
         model=get_deployment_name(),
         api_key=token_provider,
         base_url=base_url,
